@@ -1,0 +1,104 @@
+import { supabase } from "../../../services/api/supabase";
+
+export interface ProgressRow {
+  pushups: number;
+  situps: number;
+  squats: number;
+  run_m: number;
+  intelligence: number;
+  work: number;
+  quest_mask: string;
+  last_reset: string;
+}
+
+export interface LevelInfo {
+  level: number;
+  exp_within_level: number;
+  exp_needed_to_clear_level: number;
+  xp_percent: number;
+}
+
+export interface QuestSave {
+  /** Reps completed this session — added to the totals. */
+  pushups: number;
+  situps: number;
+  squats: number;
+  run_m: number;
+  /** Checkbox state, e.g. "1010" (pushups + squats done today). */
+  mask: string;
+}
+
+/** Mask bit order: [pushups, situps, squats, run] */
+export const QUEST_KEYS = ["pushups", "situps", "squats", "run_m"] as const;
+
+/** Resolves the signed-in user's id from the local session (no network call). */
+async function requireUserId(): Promise<string> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session?.user) throw new Error("Not signed in");
+  return session.user.id;
+}
+
+export const levelApi = {
+  /** Full data for the Today screen: stats + level from the RPC. */
+  async getToday(): Promise<{ progress: ProgressRow; level: LevelInfo; username: string }> {
+    const userId = await requireUserId();
+
+    const [{ data: progress, error: pErr }, { data: level, error: lErr }, {
+      data: profile,
+    }] = await Promise.all([
+      supabase.from("progress").select("*").eq("user_id", userId).single(),
+      supabase.rpc("get_level", { p_user_id: userId }),
+      supabase.from("profiles").select("username").eq("id", userId).single(),
+    ]);
+    if (pErr) throw new Error(pErr.message);
+    if (lErr) throw new Error(lErr.message);
+
+    let row = progress as ProgressRow;
+
+    // Daily reset: new day → clear checkboxes
+    const today = new Date().toISOString().slice(0, 10);
+    if (row.last_reset !== today) {
+      await supabase
+        .from("progress")
+        .update({ quest_mask: "0000", last_reset: today })
+        .eq("user_id", userId);
+      row = { ...row, quest_mask: "0000", last_reset: today };
+    }
+
+    return {
+      progress: row,
+      level: (level as LevelInfo[])[0],
+      username: (profile?.username as string) ?? "Player",
+    };
+  },
+
+  /** Adds reps to the totals and stores the updated checkbox mask. */
+  async saveQuests(save: QuestSave): Promise<void> {
+    const userId = await requireUserId();
+
+    // Fetch current totals, then write incremented values
+    // (supabase-js has no SQL-increment support in the query builder)
+    const { data: current, error: fetchErr } = await supabase
+      .from("progress")
+      .select("pushups, situps, squats, run_m")
+      .eq("user_id", userId)
+      .single();
+    if (fetchErr) throw new Error(fetchErr.message);
+
+    const { error } = await supabase
+      .from("progress")
+      .update({
+        pushups: current.pushups + save.pushups,
+        situps: current.situps + save.situps,
+        squats: current.squats + save.squats,
+        run_m: current.run_m + save.run_m,
+        quest_mask: save.mask,
+        last_reset: new Date().toISOString().slice(0, 10),
+      })
+      .eq("user_id", userId);
+
+    if (error) throw new Error(error.message);
+  },
+};

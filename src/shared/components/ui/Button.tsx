@@ -1,0 +1,70 @@
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  type PressableProps,
+} from "react-native";
+import { colors } from "../../../theme";
+
+interface ButtonProps extends PressableProps {
+  title: string;
+  variant?: "primary" | "ghost";
+  loading?: boolean;
+}
+
+export function Button({
+  title,
+  variant = "primary",
+  loading = false,
+  disabled,
+  ...rest
+}: ButtonProps) {
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.base,
+        variant === "primary" ? styles.primary : styles.ghost,
+        (disabled || loading) && styles.disabled,
+        pressed && styles.pressed,
+      ]}
+      disabled={disabled || loading}
+      {...rest}
+    >
+      {loading ? (
+        <ActivityIndicator color={colors.background} />
+      ) : (
+        <Text
+          style={[
+            styles.label,
+            variant === "ghost" && styles.ghostLabel,
+          ]}
+        >
+          {title}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    alignItems: "center",
+    marginVertical: 8,
+  },
+  primary: {
+    backgroundColor: colors.gold,
+  },
+  ghost: {
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: colors.gold,
+  },
+  disabled: { opacity: 0.5 },
+  pressed: { opacity: 0.8 },
+  label: { color: colors.background, fontWeight: "700", fontSize: 15 },
+  ghostLabel: { color: colors.gold },
+});
