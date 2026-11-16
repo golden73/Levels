@@ -1,11 +1,164 @@
+import {
+  Animated,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useState } from "react";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Text } from "../../shared/components/ui/Text";
+import { useStats } from "../../features/stats/hooks/useStats";
+import { colors, spacing, typography } from "../../theme";
+
+/** Distance to the next hard level (level 1 and every 10th level cost double). */
+function nextHardLevel(level: number): number {
+  let n = level + 1;
+  while (!(n === 1 || n % 10 === 0)) n++;
+  return n;
+}
 
 export default function StatsScreen() {
+  const { data, isLoading, error } = useStats();
+  const [gauge] = useState(() => new Animated.Value(0));
+
+  if (isLoading) {
+    return (
+      <Screen>
+        <Text style={styles.center}>Reading the System archive...</Text>
+      </Screen>
+    );
+  }
+  if (error || !data) {
+    return (
+      <Screen>
+        <Text style={[styles.center, styles.error]}>{error ?? "No data"}</Text>
+      </Screen>
+    );
+  }
+
+  const { level, totalExp, categories } = data;
+  const maxExp = Math.max(...categories.map((c) => c.exp), 0.0001);
+
+  // Animate the total-EXP gauge on mount
+  Animated.timing(gauge, {
+    toValue: Math.min(level.xp_percent, 100),
+    duration: 700,
+    useNativeDriver: false,
+  }).start();
+  const gaugeWidth = gauge.interpolate({ inputRange: [0, 100], outputRange: ["0%", "100%"] });
+
   return (
     <Screen>
-      <Text variant="heading">Stats</Text>
-      <Text>TODO (M4): history + charts</Text>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        {/* Level summary */}
+        <View style={styles.card}>
+          <Text style={styles.levelTitle}>Rank Report</Text>
+          <Text style={styles.levelBig}>Level {level.level}</Text>
+          <View style={styles.gaugeBg}>
+            <Animated.View style={[styles.gaugeFill, { width: gaugeWidth }]} />
+          </View>
+          <Text style={styles.muted}>
+            {Number(level.exp_within_level).toFixed(1)} /{" "}
+            {Number(level.exp_needed_to_clear_level).toFixed(1)} EXP to next level
+          </Text>
+          <Text style={styles.note}>
+            Next hard level: <Text style={styles.gold}>Level {nextHardLevel(level.level)}</Text> (double XP)
+          </Text>
+        </View>
+
+        {/* Total EXP */}
+        <View style={styles.card}>
+          <Text style={styles.levelTitle}>Total EXP Earned</Text>
+          <Text style={[styles.levelBig, { color: colors.neon }]}>
+            {totalExp.toFixed(1)}
+          </Text>
+        </View>
+
+        {/* EXP breakdown by category */}
+        <Text variant="heading" style={styles.section}>
+          Attribute Breakdown
+        </Text>
+        <View style={styles.card}>
+          {categories.map((c) => (
+            <View key={c.key} style={styles.row}>
+              <View style={styles.rowTop}>
+                <Text style={styles.rowLabel}>{c.label}</Text>
+                <Text style={styles.rowExp}>
+                  {c.exp.toFixed(1)} EXP{" "}
+                  <Text style={styles.muted}>· {Math.round(c.raw)} {c.key === "run_m" ? "m" : ""}</Text>
+                </Text>
+              </View>
+              <View style={styles.barBg}>
+                <View
+                  style={[
+                    styles.barFill,
+                    {
+                      width: `${(c.exp / maxExp) * 100}%`,
+                      backgroundColor:
+                        c.key === "intelligence" || c.key === "work"
+                          ? colors.neon
+                          : colors.gold,
+                    },
+                  ]}
+                />
+              </View>
+              <Text style={styles.rate}>{c.rate}</Text>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  scroll: { paddingBottom: spacing.xl },
+  center: { textAlign: "center", marginTop: spacing.xl },
+  error: { color: "#ff6b6b" },
+  card: {
+    backgroundColor: colors.surfaceLight,
+    borderRadius: 12,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  levelTitle: {
+    color: colors.textMuted,
+    ...typography.small,
+    textTransform: "uppercase",
+    letterSpacing: 2,
+    marginBottom: spacing.sm,
+  },
+  levelBig: {
+    color: colors.gold,
+    ...typography.title,
+    marginBottom: spacing.sm,
+  },
+  gaugeBg: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+    marginVertical: spacing.sm,
+  },
+  gaugeFill: { height: "100%", backgroundColor: colors.gold, borderRadius: 5 },
+  note: { color: colors.textMuted, ...typography.small, marginTop: spacing.xs },
+  gold: { color: colors.gold, fontWeight: "700" },
+  muted: { color: colors.textMuted, ...typography.small },
+  section: { marginBottom: spacing.md },
+  row: { marginBottom: spacing.lg },
+  rowTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: spacing.xs,
+  },
+  rowLabel: { color: colors.text, fontWeight: "600" },
+  rowExp: { color: colors.gold, ...typography.small },
+  barBg: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+  },
+  barFill: { height: "100%", borderRadius: 4 },
+  rate: { color: colors.textMuted, fontSize: 11, marginTop: spacing.xs },
+});
