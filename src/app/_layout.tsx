@@ -1,9 +1,11 @@
-import { View, ActivityIndicator } from "react-native";
+import { useEffect } from "react";
+import { ActivityIndicator, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { AppProviders } from "../providers/AppProviders";
 import { useAuthStore } from "../features/auth";
 import { colors } from "../theme";
+import { syncDailyQuestReminder } from "../services/notifications/notifications";
 
 function Splash() {
   return (
@@ -31,6 +33,10 @@ function RootNavigator() {
  * The splash is shown inside, never instead of them.
  */
 export default function RootLayout() {
+  useEffect(() => {
+    void syncDailyQuestReminder();
+  }, []);
+
   return (
     <AppProviders>
       <StatusBar style="light" />
