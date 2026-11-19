@@ -100,6 +100,7 @@ export default function ItemsScreen() {
               <View style={styles.itemHeader}>
                 <Text style={styles.icon}>{item.icon}</Text>
                 <View style={styles.itemInfo}>
+                  <Text style={styles.itemType}>{item.type.toUpperCase()}</Text>
                   <Text style={styles.itemName}>{item.name}</Text>
                   <Text style={styles.muted}>{item.description}</Text>
                   <Text style={styles.bonus}>{item.bonus}</Text>
@@ -166,6 +167,13 @@ const styles = StyleSheet.create({
   itemHeader: { flexDirection: "row", gap: spacing.md },
   icon: { fontSize: 32 },
   itemInfo: { flex: 1 },
+  itemType: {
+    color: colors.neon,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 1,
+    marginBottom: 2,
+  },
   itemName: { color: colors.text, ...typography.heading, marginBottom: 2 },
   bonus: { color: colors.neon, ...typography.small, marginTop: 4 },
   itemFooter: {

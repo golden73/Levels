@@ -1,3 +1,5 @@
+export type ShopItemType = "boost" | "armor" | "accessory" | "cosmetic";
+
 export interface ShopItem {
   id: string;
   name: string;
@@ -5,16 +7,27 @@ export interface ShopItem {
   cost: number;
   icon: string;
   bonus: string;
+  type: ShopItemType;
 }
 
 export const SHOP_ITEMS: ShopItem[] = [
   {
-    id: "iron-dagger",
-    name: "Iron Dagger",
-    description: "A basic hunter's blade for early quests.",
+    id: "energy-boost",
+    name: "Energy Boost",
+    description: "A surge of focus to power through your next quests.",
     cost: 30,
-    icon: "🗡️",
-    bonus: "+2 Strength (flavor)",
+    icon: "⚡",
+    bonus: "Boost: motivation surge (flavor)",
+    type: "boost",
+  },
+  {
+    id: "exp-charm",
+    name: "EXP Charm",
+    description: "A charm said to attract greater growth.",
+    cost: 60,
+    icon: "✨",
+    bonus: "Boost: training focus (flavor)",
+    type: "boost",
   },
   {
     id: "leather-armor",
@@ -23,6 +36,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     cost: 50,
     icon: "🛡️",
     bonus: "+3 Endurance (flavor)",
+    type: "armor",
   },
   {
     id: "shadow-boots",
@@ -31,6 +45,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     cost: 75,
     icon: "🥾",
     bonus: "+5 Agility (flavor)",
+    type: "cosmetic",
   },
   {
     id: "mana-ring",
@@ -39,6 +54,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     cost: 100,
     icon: "💍",
     bonus: "+4 Intelligence (flavor)",
+    type: "accessory",
   },
   {
     id: "monarch-cloak",
@@ -47,5 +63,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     cost: 150,
     icon: "🧥",
     bonus: "+10 Presence (flavor)",
+    type: "cosmetic",
   },
 ];
+
