@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import {
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -21,10 +22,13 @@ function formatLegacyName(id: string): string {
     .join(" ");
 }
 
+type ItemFilter = "all" | "owned" | "unowned";
+
 export default function ItemsScreen() {
   const { data, isLoading, isBusy, error, refresh, buyItem, equipItem } =
     useItems();
   const [refreshing, setRefreshing] = useState(false);
+  const [filter, setFilter] = useState<ItemFilter>("all");
 
   useFocusEffect(
     useCallback(() => {
@@ -81,6 +85,18 @@ export default function ItemsScreen() {
     (item) => !owned.has(item.id),
   ).length;
 
+  const visibleCatalogItems = (data?.catalog ?? []).filter((item) => {
+    if (filter === "owned") return owned.has(item.id);
+    if (filter === "unowned") return !owned.has(item.id);
+    return true;
+  });
+  const visibleLegacyItems =
+    filter === "unowned" ? [] : legacyOwnedItems;
+
+  const toggleFilter = (next: ItemFilter) => {
+    setFilter((current) => (current === next ? "all" : next));
+  };
+
   return (
     <Screen>
       <ScrollView
@@ -114,15 +130,29 @@ export default function ItemsScreen() {
         </View>
 
         <View style={styles.summaryCard}>
-          <View style={styles.summaryItem}>
+          <Pressable
+            style={[
+              styles.summaryItem,
+              styles.summaryPressable,
+              filter === "owned" && styles.summaryItemActive,
+            ]}
+            onPress={() => toggleFilter("owned")}
+          >
             <Text style={styles.summaryLabel}>Owned</Text>
             <Text style={styles.summaryValue}>{ownedCount}</Text>
-          </View>
+          </Pressable>
           <View style={styles.summaryDivider} />
-          <View style={styles.summaryItem}>
+          <Pressable
+            style={[
+              styles.summaryItem,
+              styles.summaryPressable,
+              filter === "unowned" && styles.summaryItemActive,
+            ]}
+            onPress={() => toggleFilter("unowned")}
+          >
             <Text style={styles.summaryLabel}>Unowned</Text>
             <Text style={styles.summaryValue}>{unownedCount}</Text>
-          </View>
+          </Pressable>
         </View>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -131,7 +161,7 @@ export default function ItemsScreen() {
           Shop & Inventory
         </Text>
 
-        {data?.catalog.map((item) => {
+        {visibleCatalogItems.map((item) => {
           const isOwned = owned.has(item.id);
           const isEquipped = equippedId === item.id;
           const canBuy = !isOwned && gold >= item.cost;
@@ -176,12 +206,12 @@ export default function ItemsScreen() {
           );
         })}
 
-        {legacyOwnedItems.length > 0 ? (
+        {visibleLegacyItems.length > 0 ? (
           <>
             <Text variant="heading" style={styles.section}>
               Owned (Legacy)
             </Text>
-            {legacyOwnedItems.map((item) => {
+            {visibleLegacyItems.map((item) => {
               const isEquipped = equippedId === item.id;
               return (
                 <View key={item.id} style={styles.itemCard}>
@@ -247,6 +277,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   summaryItem: { flex: 1, alignItems: "center" },
+  summaryPressable: {
+    paddingVertical: spacing.sm,
+    borderRadius: 8,
+  },
+  summaryItemActive: {
+    backgroundColor: "rgba(0,255,204,0.08)",
+  },
   summaryDivider: {
     width: StyleSheet.hairlineWidth,
     alignSelf: "stretch",
