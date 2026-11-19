@@ -53,11 +53,9 @@ Fill in your values from **Supabase Dashboard → Settings → API**:
 - `EXPO_PUBLIC_SUPABASE_ANON_KEY` — your publishable (anon) key
 
 ### 3. Set up the database
-Run the contents of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql)
-in **Supabase Dashboard → SQL Editor**. It creates:
-- `profiles` + `progress` tables (with trigger to auto-create rows on signup)
-- Row Level Security policies (users can only access their own data)
-- `get_level()` RPC — the XP/leveling math, kept server-side
+Run the SQL migrations in **Supabase Dashboard → SQL Editor** in order:
+- [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) — profiles/progress tables, RLS, and `get_level()` RPC
+- [`supabase/migrations/0002_daily_progress.sql`](supabase/migrations/0002_daily_progress.sql) — daily history table for stats charts
 
 ### 4. Run
 ```bash
@@ -85,7 +83,7 @@ Scan the QR code with Expo Go (Android) or press `a` for an emulator.
 
 - [x] Supabase auth (login/signup)
 - [x] Today screen — quest checklist + animated XP bar
-- [ ] Stats screen — history + charts
+- [x] Stats screen — history + charts
 - [ ] Daily quest push notifications
 - [ ] Items screen
 - [ ] Signed APK / Play Store release

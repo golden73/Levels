@@ -74,9 +74,10 @@ export const levelApi = {
     };
   },
 
-  /** Adds reps to the totals and stores the updated checkbox mask. */
+  /** Adds reps to the totals, stores the updated checkbox mask, and logs daily history. */
   async saveQuests(save: QuestSave): Promise<void> {
     const userId = await requireUserId();
+    const today = new Date().toISOString().slice(0, 10);
 
     // Fetch current totals, then write incremented values
     // (supabase-js has no SQL-increment support in the query builder)
@@ -95,10 +96,33 @@ export const levelApi = {
         squats: current.squats + save.squats,
         run_m: current.run_m + save.run_m,
         quest_mask: save.mask,
-        last_reset: new Date().toISOString().slice(0, 10),
+        last_reset: today,
       })
       .eq("user_id", userId);
-
     if (error) throw new Error(error.message);
+
+    // Upsert today's daily history so stats can chart progress over time.
+    const { data: daily, error: dailyFetchErr } = await supabase
+      .from("daily_progress")
+      .select("pushups, situps, squats, run_m, intelligence, work")
+      .eq("user_id", userId)
+      .eq("date", today)
+      .maybeSingle();
+    if (dailyFetchErr) throw new Error(dailyFetchErr.message);
+
+    const { error: dailyErr } = await supabase.from("daily_progress").upsert(
+      {
+        user_id: userId,
+        date: today,
+        pushups: (daily?.pushups ?? 0) + save.pushups,
+        situps: (daily?.situps ?? 0) + save.situps,
+        squats: (daily?.squats ?? 0) + save.squats,
+        run_m: (daily?.run_m ?? 0) + save.run_m,
+        intelligence: daily?.intelligence ?? 0,
+        work: daily?.work ?? 0,
+      },
+      { onConflict: "user_id,date" },
+    );
+    if (dailyErr) throw new Error(dailyErr.message);
   },
 };

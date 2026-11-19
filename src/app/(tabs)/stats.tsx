@@ -1,9 +1,4 @@
-import {
-  Animated,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Animated, ScrollView, StyleSheet, View } from "react-native";
 import { useState } from "react";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Text } from "../../shared/components/ui/Text";
@@ -15,6 +10,11 @@ function nextHardLevel(level: number): number {
   let n = level + 1;
   while (!(n === 1 || n % 10 === 0)) n++;
   return n;
+}
+
+function shortDate(date: string): string {
+  const [, m, d] = date.split("-");
+  return `${m}/${d}`;
 }
 
 export default function StatsScreen() {
@@ -36,8 +36,10 @@ export default function StatsScreen() {
     );
   }
 
-  const { level, totalExp, categories } = data;
+  const { level, totalExp, categories, history } = data;
   const maxExp = Math.max(...categories.map((c) => c.exp), 0.0001);
+  const maxDailyExp = Math.max(...history.map((h) => h.exp), 0.0001);
+  const recentHistory = [...history].reverse().slice(0, 7);
 
   // Animate the total-EXP gauge on mount
   Animated.timing(gauge, {
@@ -45,7 +47,10 @@ export default function StatsScreen() {
     duration: 700,
     useNativeDriver: false,
   }).start();
-  const gaugeWidth = gauge.interpolate({ inputRange: [0, 100], outputRange: ["0%", "100%"] });
+  const gaugeWidth = gauge.interpolate({
+    inputRange: [0, 100],
+    outputRange: ["0%", "100%"],
+  });
 
   return (
     <Screen>
@@ -62,7 +67,9 @@ export default function StatsScreen() {
             {Number(level.exp_needed_to_clear_level).toFixed(1)} EXP to next level
           </Text>
           <Text style={styles.note}>
-            Next hard level: <Text style={styles.gold}>Level {nextHardLevel(level.level)}</Text> (double XP)
+            Next hard level:{" "}
+            <Text style={styles.gold}>Level {nextHardLevel(level.level)}</Text>{" "}
+            (double XP)
           </Text>
         </View>
 
@@ -72,6 +79,49 @@ export default function StatsScreen() {
           <Text style={[styles.levelBig, { color: colors.neon }]}>
             {totalExp.toFixed(1)}
           </Text>
+        </View>
+
+        {/* History chart */}
+        <Text variant="heading" style={styles.section}>
+          History (Last 14 Days)
+        </Text>
+        <View style={styles.card}>
+          <Text style={styles.muted}>Daily EXP earned</Text>
+          <View style={styles.chart}>
+            {history.map((day) => {
+              const height = Math.max((day.exp / maxDailyExp) * 100, day.exp > 0 ? 6 : 2);
+              return (
+                <View key={day.date} style={styles.chartCol}>
+                  <View style={styles.chartBarTrack}>
+                    <View
+                      style={[
+                        styles.chartBar,
+                        {
+                          height: `${height}%`,
+                          backgroundColor: day.exp > 0 ? colors.neon : colors.border,
+                          opacity: day.exp > 0 ? 1 : 0.4,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.chartLabel}>{shortDate(day.date)}</Text>
+                </View>
+              );
+            })}
+          </View>
+          <View style={styles.historyList}>
+            {recentHistory.map((day) => (
+              <View key={day.date} style={styles.historyRow}>
+                <Text style={styles.historyDate}>{day.date}</Text>
+                <Text style={styles.historyExp}>{day.exp.toFixed(1)} EXP</Text>
+              </View>
+            ))}
+          </View>
+          {history.every((h) => h.exp === 0) ? (
+            <Text style={styles.note}>
+              No daily history recorded yet. Complete quests to start building your chart.
+            </Text>
+          ) : null}
         </View>
 
         {/* EXP breakdown by category */}
@@ -85,7 +135,10 @@ export default function StatsScreen() {
                 <Text style={styles.rowLabel}>{c.label}</Text>
                 <Text style={styles.rowExp}>
                   {c.exp.toFixed(1)} EXP{" "}
-                  <Text style={styles.muted}>· {Math.round(c.raw)} {c.key === "run_m" ? "m" : ""}</Text>
+                  <Text style={styles.muted}>
+                    · {Math.round(c.raw)}
+                    {c.key === "run_m" ? " m" : ""}
+                  </Text>
                 </Text>
               </View>
               <View style={styles.barBg}>
@@ -145,6 +198,42 @@ const styles = StyleSheet.create({
   gold: { color: colors.gold, fontWeight: "700" },
   muted: { color: colors.textMuted, ...typography.small },
   section: { marginBottom: spacing.md },
+  chart: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    height: 140,
+    gap: 4,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  chartCol: { flex: 1, alignItems: "center" },
+  chartBarTrack: {
+    flex: 1,
+    width: "100%",
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(255,255,255,0.03)",
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  chartBar: { width: "100%", borderRadius: 4, minHeight: 2 },
+  chartLabel: {
+    color: colors.textMuted,
+    fontSize: 9,
+    marginTop: 4,
+  },
+  historyList: {
+    marginTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    paddingTop: spacing.sm,
+  },
+  historyRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+  },
+  historyDate: { color: colors.text, ...typography.small },
+  historyExp: { color: colors.neon, ...typography.small, fontWeight: "600" },
   row: { marginBottom: spacing.lg },
   rowTop: {
     flexDirection: "row",
