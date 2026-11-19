@@ -8,9 +8,11 @@ import {
   View,
 } from "react-native";
 import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Text } from "../../shared/components/ui/Text";
 import { Button } from "../../shared/components/ui/Button";
+import { SystemAnnouncement } from "../../shared/components/system/SystemAnnouncement";
 import { useToday } from "../../features/level/hooks/useToday";
 import { colors, spacing, typography } from "../../theme";
 
@@ -42,11 +44,18 @@ export default function TodayScreen() {
     isSaving,
     error,
     refresh,
+    applyPendingTargets,
   } = useToday();
 
   const [xpAnim] = useState(() => new Animated.Value(0));
   const [refreshing, setRefreshing] = useState(false);
   const [countdownMs, setCountdownMs] = useState(msUntilNextUtcMidnight());
+  const [announcement, setAnnouncement] = useState<string | null>(null);
+
+  const handleSubmit = useCallback(async () => {
+    const ok = await submitQuests();
+    if (ok) setAnnouncement("Quest progress saved. EXP and gold updated.");
+  }, [submitQuests]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -80,6 +89,12 @@ export default function TodayScreen() {
     return () => clearInterval(id);
   }, [refresh]);
 
+  useFocusEffect(
+    useCallback(() => {
+      void applyPendingTargets();
+    }, [applyPendingTargets]),
+  );
+
   const width = xpAnim.interpolate({
     inputRange: [0, 100],
     outputRange: ["0%", "100%"],
@@ -95,6 +110,13 @@ export default function TodayScreen() {
 
   return (
     <Screen>
+      <SystemAnnouncement
+        visible={!!announcement}
+        title="Quest Update"
+        message={announcement ?? ""}
+        variant="banner"
+        onDismiss={() => setAnnouncement(null)}
+      />
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={
@@ -158,7 +180,7 @@ export default function TodayScreen() {
         <Button
           title={isSaving ? "Saving..." : "COMPLETE QUEST"}
           loading={isSaving}
-          onPress={() => void submitQuests()}
+          onPress={() => void handleSubmit()}
         />
       </ScrollView>
     </Screen>

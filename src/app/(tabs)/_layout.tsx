@@ -6,6 +6,7 @@ const iconMap = {
   today: "flash-outline",
   items: "grid-outline",
   stats: "bar-chart-outline",
+  sage: "sparkles-outline",
   profile: "person-outline",
 } as const;
 

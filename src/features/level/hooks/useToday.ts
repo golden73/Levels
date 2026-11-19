@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  clearPendingQuestTargets,
+  loadPendingQuestTargets,
+} from "../../ai/storage";
+import {
   levelApi,
   QUEST_KEYS,
   type LevelInfo,
@@ -48,6 +52,18 @@ export function useToday() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const applyPendingTargets = useCallback(async () => {
+    const pending = await loadPendingQuestTargets();
+    if (!pending) return;
+    setQuests((prev) =>
+      prev.map((q) => {
+        const v = pending[q.key as keyof typeof pending];
+        return typeof v === "number" ? { ...q, value: String(v) } : q;
+      }),
+    );
+    await clearPendingQuestTargets();
+  }, []);
+
   const refresh = useCallback(async () => {
     try {
       const data = await levelApi.getToday();
@@ -55,12 +71,13 @@ export function useToday() {
       setLevel(data.level);
       setUsername(data.username);
       setQuests(questsFromProgress(data.progress));
+      await applyPendingTargets();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load");
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [applyPendingTargets]);
 
   useEffect(() => {
     // Mount-time data fetch; setStates happen after await, not synchronously.
@@ -122,5 +139,6 @@ export function useToday() {
     isSaving,
     error,
     refresh,
+    applyPendingTargets,
   };
 }
