@@ -76,6 +76,10 @@ export default function ItemsScreen() {
   const gold = data?.gold ?? 0;
   const owned = new Set(data?.ownedItemIds ?? []);
   const equippedId = data?.equippedItemId ?? null;
+  const ownedCount = owned.size;
+  const unownedCount = (data?.catalog ?? []).filter(
+    (item) => !owned.has(item.id),
+  ).length;
 
   return (
     <Screen>
@@ -107,6 +111,18 @@ export default function ItemsScreen() {
               style={styles.unequipBtn}
             />
           ) : null}
+        </View>
+
+        <View style={styles.summaryCard}>
+          <View style={styles.summaryItem}>
+            <Text style={styles.summaryLabel}>Owned</Text>
+            <Text style={styles.summaryValue}>{ownedCount}</Text>
+          </View>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryItem}>
+            <Text style={styles.summaryLabel}>Unowned</Text>
+            <Text style={styles.summaryValue}>{unownedCount}</Text>
+          </View>
         </View>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -221,6 +237,33 @@ const styles = StyleSheet.create({
   gold: { color: colors.gold, ...typography.title, marginVertical: spacing.xs },
   muted: { color: colors.textMuted, ...typography.small },
   unequipBtn: { marginTop: spacing.md },
+  summaryCard: {
+    backgroundColor: colors.surfaceLight,
+    borderRadius: 12,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  summaryItem: { flex: 1, alignItems: "center" },
+  summaryDivider: {
+    width: StyleSheet.hairlineWidth,
+    alignSelf: "stretch",
+    backgroundColor: colors.border,
+  },
+  summaryLabel: {
+    color: colors.textMuted,
+    ...typography.small,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    marginBottom: 2,
+  },
+  summaryValue: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: "700",
+  },
   itemCard: {
     backgroundColor: colors.surfaceLight,
     borderRadius: 12,

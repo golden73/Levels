@@ -122,8 +122,13 @@ export default function TodayScreen() {
         <Text variant="heading" style={styles.questHeading}>
           Daily Quest: Strength Training
         </Text>
-        <Text style={styles.resetTimer}>
-          Resets in {formatCountdown(countdownMs)} UTC
+        <Text
+          style={[
+            styles.resetTimer,
+            countdownMs < 2 * 60 * 60 * 1000 && styles.resetTimerUrgent,
+          ]}
+        >
+          Resets in {formatCountdown(countdownMs)}
         </Text>
         <View style={styles.questList}>
           {quests.map((quest) => (
@@ -193,8 +198,12 @@ const styles = StyleSheet.create({
   questHeading: { marginBottom: spacing.xs },
   resetTimer: {
     color: colors.neon,
-    ...typography.small,
+    fontSize: 16,
+    fontWeight: "700",
     marginBottom: spacing.md,
+  },
+  resetTimerUrgent: {
+    color: "#ff6b6b",
   },
   questList: { gap: spacing.sm },
   questRow: {
