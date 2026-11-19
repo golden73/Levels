@@ -1,4 +1,4 @@
-export type ShopItemType = "boost" | "armor" | "accessory" | "cosmetic";
+export type ShopItemType = "boost" | "armor" | "accessory" | "cosmetic" | "legacy";
 
 export interface ShopItem {
   id: string;

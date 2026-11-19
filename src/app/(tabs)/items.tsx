@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   RefreshControl,
   ScrollView,
@@ -10,7 +10,16 @@ import { Screen } from "../../shared/components/layout/Screen";
 import { Button } from "../../shared/components/ui/Button";
 import { Text } from "../../shared/components/ui/Text";
 import { useItems } from "../../features/items/hooks/useItems";
+import type { ShopItem } from "../../features/items/catalog";
 import { colors, spacing, typography } from "../../theme";
+
+function formatLegacyName(id: string): string {
+  return id
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
 
 export default function ItemsScreen() {
   const { data, isLoading, isBusy, error, refresh, buyItem, equipItem } =
@@ -31,6 +40,22 @@ export default function ItemsScreen() {
       setRefreshing(false);
     }
   }, [refresh]);
+
+  const legacyOwnedItems = useMemo<ShopItem[]>(() => {
+    const ownedIds = data?.ownedItemIds ?? [];
+    const catalogIdSet = new Set((data?.catalog ?? []).map((item) => item.id));
+    return ownedIds
+      .filter((id) => !catalogIdSet.has(id))
+      .map((id) => ({
+        id,
+        name: formatLegacyName(id),
+        description: "Legacy item no longer in the shop.",
+        cost: 0,
+        icon: "📦",
+        bonus: "",
+        type: "legacy" as const,
+      }));
+  }, [data?.ownedItemIds, data?.catalog]);
 
   if (isLoading) {
     return (
@@ -103,7 +128,9 @@ export default function ItemsScreen() {
                   <Text style={styles.itemType}>{item.type.toUpperCase()}</Text>
                   <Text style={styles.itemName}>{item.name}</Text>
                   <Text style={styles.muted}>{item.description}</Text>
-                  <Text style={styles.bonus}>{item.bonus}</Text>
+                  {item.bonus ? (
+                    <Text style={styles.bonus}>{item.bonus}</Text>
+                  ) : null}
                 </View>
               </View>
 
@@ -132,6 +159,42 @@ export default function ItemsScreen() {
             </View>
           );
         })}
+
+        {legacyOwnedItems.length > 0 ? (
+          <>
+            <Text variant="heading" style={styles.section}>
+              Owned (Legacy)
+            </Text>
+            {legacyOwnedItems.map((item) => {
+              const isEquipped = equippedId === item.id;
+              return (
+                <View key={item.id} style={styles.itemCard}>
+                  <View style={styles.itemHeader}>
+                    <Text style={styles.icon}>{item.icon}</Text>
+                    <View style={styles.itemInfo}>
+                      <Text style={styles.itemType}>{item.type.toUpperCase()}</Text>
+                      <Text style={styles.itemName}>{item.name}</Text>
+                      <Text style={styles.muted}>{item.description}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.itemFooter}>
+                    <Text style={styles.cost}>
+                      {isEquipped ? "Equipped" : "Owned"}
+                    </Text>
+                    <Button
+                      title={isEquipped ? "Equipped" : "Equip"}
+                      loading={isBusy}
+                      onPress={() => void equipItem(item.id)}
+                      disabled={isEquipped || isBusy}
+                      style={styles.actionBtn}
+                    />
+                  </View>
+                </View>
+              );
+            })}
+          </>
+        ) : null}
       </ScrollView>
     </Screen>
   );

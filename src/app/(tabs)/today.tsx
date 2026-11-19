@@ -14,6 +14,22 @@ import { Button } from "../../shared/components/ui/Button";
 import { useToday } from "../../features/level/hooks/useToday";
 import { colors, spacing, typography } from "../../theme";
 
+function msUntilNextUtcMidnight(now = Date.now()): number {
+  const d = new Date(now);
+  const next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+  return Math.max(0, next - now);
+}
+
+function formatCountdown(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [hours, minutes, seconds]
+    .map((v) => String(v).padStart(2, "0"))
+    .join(":");
+}
+
 export default function TodayScreen() {
   const {
     quests,
@@ -30,6 +46,7 @@ export default function TodayScreen() {
 
   const [xpAnim] = useState(() => new Animated.Value(0));
   const [refreshing, setRefreshing] = useState(false);
+  const [countdownMs, setCountdownMs] = useState(msUntilNextUtcMidnight());
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -48,6 +65,20 @@ export default function TodayScreen() {
       useNativeDriver: false,
     }).start();
   }, [level.xp_percent, xpAnim]);
+
+  // Countdown to next daily quest reset (UTC midnight, matching server reset logic)
+  useEffect(() => {
+    const tick = () => {
+      const remaining = msUntilNextUtcMidnight();
+      setCountdownMs(remaining);
+      if (remaining <= 1000) {
+        void refresh();
+      }
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [refresh]);
 
   const width = xpAnim.interpolate({
     inputRange: [0, 100],
@@ -90,6 +121,9 @@ export default function TodayScreen() {
         {/* Daily quest checklist */}
         <Text variant="heading" style={styles.questHeading}>
           Daily Quest: Strength Training
+        </Text>
+        <Text style={styles.resetTimer}>
+          Resets in {formatCountdown(countdownMs)} UTC
         </Text>
         <View style={styles.questList}>
           {quests.map((quest) => (
@@ -156,7 +190,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   xpLabel: { color: colors.textMuted, ...typography.small },
-  questHeading: { marginBottom: spacing.md },
+  questHeading: { marginBottom: spacing.xs },
+  resetTimer: {
+    color: colors.neon,
+    ...typography.small,
+    marginBottom: spacing.md,
+  },
   questList: { gap: spacing.sm },
   questRow: {
     flexDirection: "row",
