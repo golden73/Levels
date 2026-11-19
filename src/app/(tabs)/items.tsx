@@ -1,11 +1,180 @@
+import { useCallback, useState } from "react";
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useFocusEffect } from "expo-router";
 import { Screen } from "../../shared/components/layout/Screen";
+import { Button } from "../../shared/components/ui/Button";
 import { Text } from "../../shared/components/ui/Text";
+import { useItems } from "../../features/items/hooks/useItems";
+import { colors, spacing, typography } from "../../theme";
 
 export default function ItemsScreen() {
+  const { data, isLoading, isBusy, error, refresh, buyItem, equipItem } =
+    useItems();
+  const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refresh]);
+
+  if (isLoading) {
+    return (
+      <Screen>
+        <Text style={styles.center}>Opening inventory...</Text>
+      </Screen>
+    );
+  }
+
+  if (error && !data) {
+    return (
+      <Screen>
+        <Text style={[styles.center, styles.error]}>{error}</Text>
+      </Screen>
+    );
+  }
+
+  const gold = data?.gold ?? 0;
+  const owned = new Set(data?.ownedItemIds ?? []);
+  const equippedId = data?.equippedItemId ?? null;
+
   return (
     <Screen>
-      <Text variant="heading">Items</Text>
-      <Text>TODO (M4)</Text>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={colors.gold}
+          />
+        }
+      >
+        <Text variant="heading" style={styles.title}>
+          Items
+        </Text>
+
+        <View style={styles.card}>
+          <Text style={styles.label}>Gold</Text>
+          <Text style={styles.gold}>🪙 {gold}</Text>
+          <Text style={styles.muted}>
+            Earn gold by completing quests and logging activity.
+          </Text>
+          {equippedId ? (
+            <Button
+              title="Unequip Item"
+              loading={isBusy}
+              onPress={() => void equipItem(null)}
+              style={styles.unequipBtn}
+            />
+          ) : null}
+        </View>
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        <Text variant="heading" style={styles.section}>
+          Shop & Inventory
+        </Text>
+
+        {data?.catalog.map((item) => {
+          const isOwned = owned.has(item.id);
+          const isEquipped = equippedId === item.id;
+          const canBuy = !isOwned && gold >= item.cost;
+
+          return (
+            <View key={item.id} style={styles.itemCard}>
+              <View style={styles.itemHeader}>
+                <Text style={styles.icon}>{item.icon}</Text>
+                <View style={styles.itemInfo}>
+                  <Text style={styles.itemName}>{item.name}</Text>
+                  <Text style={styles.muted}>{item.description}</Text>
+                  <Text style={styles.bonus}>{item.bonus}</Text>
+                </View>
+              </View>
+
+              <View style={styles.itemFooter}>
+                <Text style={styles.cost}>
+                  {isOwned ? (isEquipped ? "Equipped" : "Owned") : `${item.cost} gold`}
+                </Text>
+                {!isOwned ? (
+                  <Button
+                    title={canBuy ? "Buy" : "Need Gold"}
+                    loading={isBusy}
+                    onPress={() => void buyItem(item.id)}
+                    disabled={!canBuy || isBusy}
+                    style={styles.actionBtn}
+                  />
+                ) : (
+                  <Button
+                    title={isEquipped ? "Equipped" : "Equip"}
+                    loading={isBusy}
+                    onPress={() => void equipItem(item.id)}
+                    disabled={isEquipped || isBusy}
+                    style={styles.actionBtn}
+                  />
+                )}
+              </View>
+            </View>
+          );
+        })}
+      </ScrollView>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  scroll: { paddingBottom: spacing.xl },
+  center: { textAlign: "center", marginTop: spacing.xl },
+  error: { color: "#ff6b6b", textAlign: "center", marginBottom: spacing.md },
+  title: { marginBottom: spacing.md },
+  section: { marginBottom: spacing.md },
+  card: {
+    backgroundColor: colors.surfaceLight,
+    borderRadius: 12,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  label: {
+    color: colors.textMuted,
+    ...typography.small,
+    textTransform: "uppercase",
+    letterSpacing: 2,
+  },
+  gold: { color: colors.gold, ...typography.title, marginVertical: spacing.xs },
+  muted: { color: colors.textMuted, ...typography.small },
+  unequipBtn: { marginTop: spacing.md },
+  itemCard: {
+    backgroundColor: colors.surfaceLight,
+    borderRadius: 12,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+  },
+  itemHeader: { flexDirection: "row", gap: spacing.md },
+  icon: { fontSize: 32 },
+  itemInfo: { flex: 1 },
+  itemName: { color: colors.text, ...typography.heading, marginBottom: 2 },
+  bonus: { color: colors.neon, ...typography.small, marginTop: 4 },
+  itemFooter: {
+    marginTop: spacing.md,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  cost: { color: colors.gold, fontWeight: "700" },
+  actionBtn: { minWidth: 140 },
+});

@@ -56,6 +56,7 @@ Fill in your values from **Supabase Dashboard → Settings → API**:
 Run the SQL migrations in **Supabase Dashboard → SQL Editor** in order:
 - [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) — profiles/progress tables, RLS, and `get_level()` RPC
 - [`supabase/migrations/0002_daily_progress.sql`](supabase/migrations/0002_daily_progress.sql) — daily history table for stats charts
+- [`supabase/migrations/0003_items.sql`](supabase/migrations/0003_items.sql) — gold currency and item inventory tables
 
 ### 4. Run
 ```bash
@@ -84,8 +85,8 @@ Scan the QR code with Expo Go (Android) or press `a` for an emulator.
 - [x] Supabase auth (login/signup)
 - [x] Today screen — quest checklist + animated XP bar
 - [x] Stats screen — history + charts
-- [ ] Daily quest push notifications
-- [ ] Items screen
+- [x] Daily quest reminders (local notifications)
+- [x] Items screen (shop, inventory, gold)
 - [ ] Signed APK / Play Store release
 
 ## License

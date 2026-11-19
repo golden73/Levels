@@ -1,5 +1,12 @@
-import { Animated, ScrollView, StyleSheet, View } from "react-native";
-import { useState } from "react";
+import {
+  Animated,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useCallback, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Text } from "../../shared/components/ui/Text";
 import { useStats } from "../../features/stats/hooks/useStats";
@@ -18,8 +25,24 @@ function shortDate(date: string): string {
 }
 
 export default function StatsScreen() {
-  const { data, isLoading, error } = useStats();
+  const { data, isLoading, error, refresh } = useStats();
   const [gauge] = useState(() => new Animated.Value(0));
+  const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refresh]);
 
   if (isLoading) {
     return (
@@ -54,7 +77,16 @@ export default function StatsScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={colors.gold}
+          />
+        }
+      >
         {/* Level summary */}
         <View style={styles.card}>
           <Text style={styles.levelTitle}>Rank Report</Text>

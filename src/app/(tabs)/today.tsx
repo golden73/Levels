@@ -1,5 +1,13 @@
-import { Animated, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { useEffect, useState } from "react";
+import {
+  Animated,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
+import { useCallback, useEffect, useState } from "react";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Text } from "../../shared/components/ui/Text";
 import { Button } from "../../shared/components/ui/Button";
@@ -17,9 +25,20 @@ export default function TodayScreen() {
     isLoading,
     isSaving,
     error,
+    refresh,
   } = useToday();
 
   const [xpAnim] = useState(() => new Animated.Value(0));
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refresh]);
 
   // Animate the XP bar whenever level data changes
   useEffect(() => {
@@ -45,7 +64,16 @@ export default function TodayScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={colors.gold}
+          />
+        }
+      >
         {/* Level card */}
         <View style={styles.levelCard}>
           <Text style={styles.welcome}>Welcome, {username}</Text>

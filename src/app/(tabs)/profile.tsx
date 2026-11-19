@@ -1,11 +1,104 @@
+import { useEffect, useState } from "react";
+import { Alert, StyleSheet, Switch, View } from "react-native";
 import { Screen } from "../../shared/components/layout/Screen";
+import { Button } from "../../shared/components/ui/Button";
 import { Text } from "../../shared/components/ui/Text";
+import { useAuthStore } from "../../features/auth";
+import {
+  getDailyQuestReminderEnabled,
+  setDailyQuestReminderEnabled,
+} from "../../services/notifications/notifications";
+import { colors, spacing, typography } from "../../theme";
 
 export default function ProfileScreen() {
+  const username = useAuthStore((s) => s.username);
+  const logout = useAuthStore((s) => s.logout);
+  const [remindersEnabled, setRemindersEnabled] = useState(false);
+  const [loadingReminder, setLoadingReminder] = useState(true);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        setRemindersEnabled(await getDailyQuestReminderEnabled());
+      } finally {
+        setLoadingReminder(false);
+      }
+    })();
+  }, []);
+
+  const toggleReminders = async (value: boolean) => {
+    setLoadingReminder(true);
+    try {
+      const enabled = await setDailyQuestReminderEnabled(value);
+      setRemindersEnabled(enabled);
+      if (value && !enabled) {
+        Alert.alert(
+          "Permission required",
+          "Enable notifications in system settings to receive daily quest reminders.",
+        );
+      }
+    } finally {
+      setLoadingReminder(false);
+    }
+  };
+
   return (
     <Screen>
-      <Text variant="heading">Profile</Text>
-      <Text>TODO (M4): logout, settings</Text>
+      <Text variant="heading" style={styles.title}>
+        Profile
+      </Text>
+
+      <View style={styles.card}>
+        <Text style={styles.label}>Hunter</Text>
+        <Text style={styles.value}>{username ?? "Player"}</Text>
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Text style={styles.rowTitle}>Daily Quest Reminder</Text>
+            <Text style={styles.rowSub}>
+              Get a daily notification at 8:00 PM to complete your quests.
+            </Text>
+          </View>
+          <Switch
+            value={remindersEnabled}
+            onValueChange={(v) => void toggleReminders(v)}
+            disabled={loadingReminder}
+            trackColor={{ false: colors.border, true: colors.neon }}
+            thumbColor={colors.text}
+          />
+        </View>
+      </View>
+
+      <Button title="Log Out" onPress={() => void logout()} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  title: { marginBottom: spacing.lg },
+  card: {
+    backgroundColor: colors.surfaceLight,
+    borderRadius: 12,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  label: {
+    color: colors.textMuted,
+    ...typography.small,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    marginBottom: spacing.xs,
+  },
+  value: { color: colors.gold, ...typography.heading },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  rowText: { flex: 1 },
+  rowTitle: { color: colors.text, fontWeight: "600", marginBottom: 4 },
+  rowSub: { color: colors.textMuted, ...typography.small },
+});
+
