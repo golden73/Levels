@@ -1,15 +1,58 @@
-// Supabase Edge Function: AI assistant proxy (Anthropic)
+// Supabase Edge Function: AI assistant proxy with multi-provider fallback
 // Deploy: supabase functions deploy ai-assistant
-// Secret required: ANTHROPIC_API_KEY
+// Secrets (set any one or more): GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const MODEL = "claude-haiku-5-5"; // configurable constant
-const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
-const ANTHROPIC_VERSION = "2023-06-01";
 const MAX_MESSAGE_LENGTH = 800;
 const MAX_TOKENS = 500;
 const MAX_REPLY_LENGTH = 2000;
 const MAX_SUMMARY_LENGTH = 400;
+const REQUEST_TIMEOUT_MS = 10_000;
+const DAILY_USAGE_LIMIT = 20;
+const DEFAULT_COOLDOWN_MS = 60_000;
+const ANTHROPIC_VERSION = "2023-06-01";
+
+type AdapterType = "openai" | "anthropic";
+
+type ProviderConfig = {
+  name: string;
+  url: string;
+  key: string | undefined;
+  model: string;
+  adapter: AdapterType;
+};
+
+// Verify current free model before deploy.
+const PROVIDERS: ProviderConfig[] = [
+  {
+    name: "gemini",
+    url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    key: Deno.env.get("GEMINI_API_KEY"),
+    model: "gemini-2.0-flash", // verify current free model before deploy
+    adapter: "openai",
+  },
+  {
+    name: "groq",
+    url: "https://api.groq.com/openai/v1/chat/completions",
+    key: Deno.env.get("GROQ_API_KEY"),
+    model: "llama-3.1-8b-instant", // verify current free model before deploy
+    adapter: "openai",
+  },
+  {
+    name: "openrouter",
+    url: "https://openrouter.ai/api/v1/chat/completions",
+    key: Deno.env.get("OPENROUTER_API_KEY"),
+    model: "meta-llama/llama-3.1-8b-instruct:free", // verify current free model before deploy (must end in :free)
+    adapter: "openai",
+  },
+  {
+    name: "anthropic",
+    url: "https://api.anthropic.com/v1/messages",
+    key: Deno.env.get("ANTHROPIC_API_KEY"),
+    model: "claude-haiku-5-5", // verify current free model before deploy
+    adapter: "anthropic",
+  },
+];
 
 type QuestTargets = {
   pushups?: number;
@@ -29,7 +72,10 @@ type Suggestion = {
 type SageResponse = {
   reply: string;
   suggestion?: Suggestion | null;
+  provider?: string;
 };
+
+const cooldownUntil = new Map<string, number>();
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -72,7 +118,8 @@ function clampContext(raw: any) {
 
 function clampSuggestion(raw: any): Suggestion | null {
   if (!raw || raw.type !== "daily_plan") return null;
-  const qtRaw = raw.questTargets && typeof raw.questTargets === "object" ? raw.questTargets : {};
+  const qtRaw =
+    raw.questTargets && typeof raw.questTargets === "object" ? raw.questTargets : {};
   const questTargets: QuestTargets = {
     pushups: clampInt(qtRaw.pushups, 0, 500, 0),
     situps: clampInt(qtRaw.situps, 0, 500, 0),
@@ -91,64 +138,160 @@ function clampSuggestion(raw: any): Suggestion | null {
   };
 }
 
-function clampResponse(raw: any): SageResponse {
+function clampResponse(raw: any, provider?: string): SageResponse {
   const reply = clampString(raw?.reply, MAX_REPLY_LENGTH, "[System] No response.");
   const suggestion = raw?.suggestion ? clampSuggestion(raw.suggestion) : null;
-  return { reply, suggestion };
+  const out: SageResponse = { reply, suggestion };
+  if (provider) out.provider = provider;
+  return out;
 }
 
-function extractJson(text: string): any {
+function stripCodeFences(text: string) {
+  return text.replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
+}
+
+function parseModelText(text: string, provider: string): SageResponse | null {
+  const cleaned = stripCodeFences(text).trim();
+  if (!cleaned) return null;
   try {
-    return JSON.parse(text);
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    const jsonText = match ? match[0] : cleaned;
+    const parsed = JSON.parse(jsonText);
+    return clampResponse(parsed, provider);
   } catch {
-    const match = text.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error("No JSON in model response");
-    return JSON.parse(match[0]);
+    // Defensive: if JSON parsing fails, use raw text as reply with suggestion null.
+    return clampResponse({ reply: cleaned, suggestion: null }, provider);
   }
 }
 
-async function callAnthropic(message: string, kind: string, context: any): Promise<SageResponse> {
-  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!apiKey) throw new Error("Missing ANTHROPIC_API_KEY");
+function getRetryAfterMs(res: Response) {
+  const ra = res.headers.get("retry-after");
+  if (!ra) return DEFAULT_COOLDOWN_MS;
+  const secs = Number(ra);
+  if (Number.isFinite(secs) && secs >= 0) return Math.max(1000, secs * 1000);
+  const dateMs = Date.parse(ra);
+  if (Number.isFinite(dateMs)) return Math.max(1000, dateMs - Date.now());
+  return DEFAULT_COOLDOWN_MS;
+}
 
+function buildPrompts(message: string, kind: string, context: any) {
   const system =
     "You are Great Sage in the LEVELS (Solo Leveling-inspired) training app. " +
     "Be concise, motivating, and practical. Analyze provided game context and help with daily tasks/progress. " +
     "Return ONLY valid JSON with this shape: " +
     '{"reply":"string","suggestion":null|{"type":"daily_plan","title":"string","summary":"string","questTargets":{"pushups":number,"situps":number,"squats":number,"run_m":number},"difficulty":"easier"|"same"|"harder"}}. ' +
     "If no plan change is needed, set suggestion to null. Keep reply under 1200 characters.";
-
   const userPrompt =
     `Kind: ${kind}\n` +
     `User message: ${message}\n` +
     `Game context JSON: ${JSON.stringify(context)}\n` +
     "Respond with JSON only.";
+  return { system, userPrompt };
+}
 
-  const res = await fetch(ANTHROPIC_API_URL, {
+async function callOpenAICompatible(
+  provider: ProviderConfig,
+  system: string,
+  userPrompt: string,
+): Promise<SageResponse | null> {
+  const res = await fetch(provider.url, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-api-key": apiKey,
+      authorization: `Bearer ${provider.key}`,
+    },
+    body: JSON.stringify({
+      model: provider.model,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: userPrompt },
+      ],
+      max_tokens: MAX_TOKENS,
+      temperature: 0.4,
+    }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (res.status === 429) {
+    cooldownUntil.set(provider.name, Date.now() + getRetryAfterMs(res));
+    return null;
+  }
+  if (res.status === 400 || res.status === 401 || res.status === 403) {
+    console.log(`[ai-assistant] provider=${provider.name} status=${res.status}`);
+    return null;
+  }
+  if (!res.ok || res.status >= 500) return null;
+
+  const data = await res.json().catch(() => null);
+  const text = data?.choices?.[0]?.message?.content;
+  if (typeof text !== "string" || !text.trim()) return null;
+  return parseModelText(text, provider.name);
+}
+
+async function callAnthropicAdapter(
+  provider: ProviderConfig,
+  system: string,
+  userPrompt: string,
+): Promise<SageResponse | null> {
+  const res = await fetch(provider.url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": provider.key!,
       "anthropic-version": ANTHROPIC_VERSION,
     },
     body: JSON.stringify({
-      model: MODEL,
+      model: provider.model,
       max_tokens: MAX_TOKENS,
       system,
       messages: [{ role: "user", content: userPrompt }],
       temperature: 0.4,
     }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Anthropic error ${res.status}: ${errText.slice(0, 300)}`);
+  if (res.status === 429) {
+    cooldownUntil.set(provider.name, Date.now() + getRetryAfterMs(res));
+    return null;
+  }
+  if (res.status === 400 || res.status === 401 || res.status === 403) {
+    console.log(`[ai-assistant] provider=${provider.name} status=${res.status}`);
+    return null;
+  }
+  if (!res.ok || res.status >= 500) return null;
+
+  const data = await res.json().catch(() => null);
+  const text = data?.content?.[0]?.text;
+  if (typeof text !== "string" || !text.trim()) return null;
+  return parseModelText(text, provider.name);
+}
+
+async function getAIResponse(
+  message: string,
+  kind: string,
+  context: any,
+): Promise<SageResponse | null> {
+  const { system, userPrompt } = buildPrompts(message, kind, context);
+  const now = Date.now();
+
+  for (const provider of PROVIDERS) {
+    if (!provider.key) continue;
+    const until = cooldownUntil.get(provider.name) ?? 0;
+    if (until > now) continue;
+
+    try {
+      const result =
+        provider.adapter === "anthropic"
+          ? await callAnthropicAdapter(provider, system, userPrompt)
+          : await callOpenAICompatible(provider, system, userPrompt);
+      if (result) return result;
+    } catch {
+      // network/timeout/abort -> try next provider
+      continue;
+    }
   }
 
-  const data = await res.json();
-  const text = data?.content?.[0]?.text ?? "";
-  const parsed = extractJson(text);
-  return clampResponse(parsed);
+  return null;
 }
 
 Deno.serve(async (req) => {
@@ -178,6 +321,7 @@ Deno.serve(async (req) => {
     const context = clampContext(body?.context ?? {});
     const today = new Date().toISOString().slice(0, 10);
 
+    // Daily insight cache (preserved): return cached insight if available
     if (kind === "daily_insight") {
       const { data: cached } = await supabase
         .from("ai_insight_cache")
@@ -192,8 +336,39 @@ Deno.serve(async (req) => {
       }
     }
 
-    const response = await callAnthropic(message, kind, context);
+    // Per-user daily message cap for chat and task_suggestion (NOT cached daily_insight)
+    if (kind === "chat" || kind === "task_suggestion") {
+      const { data: usageRows, error: usageErr } = await supabase.rpc(
+        "ai_usage_check_and_increment",
+        { p_day: today, p_limit: DAILY_USAGE_LIMIT },
+      );
+      if (usageErr) {
+        console.log(`[ai-assistant] usage check failed status=rpc_error`);
+      } else {
+        const usage = Array.isArray(usageRows) ? usageRows[0] : usageRows;
+        if (usage && usage.allowed === false) {
+          return json(
+            {
+              reply:
+                "Daily Sage limit reached (20 messages). Try again tomorrow, Hunter.",
+              suggestion: null,
+            },
+            429,
+          );
+        }
+      }
+    }
 
+    const response = await getAIResponse(message, kind, context);
+
+    if (!response) {
+      return json(
+        { reply: "Sage is resting. Try again in a moment.", suggestion: null },
+        503,
+      );
+    }
+
+    // Only cache successful daily insights
     if (kind === "daily_insight") {
       await supabase.from("ai_insight_cache").upsert({
         user_id: user.id,
@@ -204,8 +379,10 @@ Deno.serve(async (req) => {
     }
 
     return json(response);
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "Internal error";
-    return json({ error: msg }, 500);
+  } catch {
+    return json(
+      { reply: "Sage is resting. Try again in a moment.", suggestion: null },
+      503,
+    );
   }
 });

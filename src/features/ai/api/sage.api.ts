@@ -1,3 +1,4 @@
+import { supabase } from "../../../services/api/supabase";
 import { storage } from "../../../services/storage/storage";
 import {
   sageResponseSchema,
@@ -132,34 +133,87 @@ function buildChatReply(message: string, context: SageGameContext): SageResponse
   };
 }
 
+function getMockResponse(
+  kind: SageRequestKind,
+  message: string,
+  context: SageGameContext,
+): SageResponse {
+  if (kind === "daily_insight") return buildDailyInsight(context);
+  if (kind === "task_suggestion") return buildTaskSuggestion(context);
+  return buildChatReply(message, context);
+}
+
 export async function askSage(params: {
   message: string;
   kind: SageRequestKind;
   context: SageGameContext;
 }): Promise<SageResponse> {
   const { message, kind, context } = params;
+  const resting: SageResponse = {
+    reply: "Sage is resting. Try again in a moment.",
+    suggestion: null,
+  };
 
+  let cacheKey: string | null = null;
   if (kind === "daily_insight") {
-    const cacheKey = `${DAILY_INSIGHT_KEY_PREFIX}:${todayKey()}`;
+    cacheKey = `${DAILY_INSIGHT_KEY_PREFIX}:${todayKey()}`;
     const cached = await storage.get<SageResponse>(cacheKey);
     if (cached) {
       const parsed = sageResponseSchema.safeParse(cached);
       if (parsed.success) return parsed.data;
     }
-
-    await new Promise((r) => setTimeout(r, 400));
-    const response = buildDailyInsight(context);
-    const validated = sageResponseSchema.parse(response);
-    await storage.set(cacheKey, validated);
-    return validated;
   }
 
-  await new Promise((r) => setTimeout(r, 500));
+  try {
+    const { data, error } = await supabase.functions.invoke("ai-assistant", {
+      body: { message, kind, context },
+    });
 
-  const response =
-    kind === "task_suggestion"
-      ? buildTaskSuggestion(context)
-      : buildChatReply(message, context);
+    let status: number | undefined;
+    let errorBody: unknown = data;
 
-  return sageResponseSchema.parse(response);
+    if (error) {
+      const ctx = (error as { context?: Response }).context;
+      if (ctx && typeof ctx.status === "number") {
+        status = ctx.status;
+        try {
+          errorBody = await ctx.clone().json();
+        } catch {
+          // ignore body parse errors
+        }
+      }
+    }
+
+    // 429/503: show friendly/resting state instead of raw errors
+    if (status === 429 || status === 503) {
+      const parsed = sageResponseSchema.safeParse(errorBody);
+      if (parsed.success) return parsed.data;
+      return resting;
+    }
+
+    // Other call errors -> fallback to existing mock
+    if (error) {
+      const mock = sageResponseSchema.parse(getMockResponse(kind, message, context));
+      if (cacheKey) await storage.set(cacheKey, mock);
+      return mock;
+    }
+
+    const parsed = sageResponseSchema.safeParse(data);
+    if (!parsed.success) {
+      // Validation failed -> fallback to existing mock
+      const mock = sageResponseSchema.parse(getMockResponse(kind, message, context));
+      if (cacheKey) await storage.set(cacheKey, mock);
+      return mock;
+    }
+
+    if (cacheKey) {
+      await storage.set(cacheKey, parsed.data);
+    }
+    return parsed.data;
+  } catch {
+    // Network/unexpected errors -> fallback to existing mock (no raw errors)
+    const mock = sageResponseSchema.parse(getMockResponse(kind, message, context));
+    if (cacheKey) await storage.set(cacheKey, mock);
+    return mock;
+  }
 }
