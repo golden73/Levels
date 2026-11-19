@@ -56,5 +56,21 @@ export function useItems() {
     [refresh],
   );
 
-  return { data, isLoading, isBusy, error, refresh, buyItem, equipItem };
+  const consumeItem = useCallback(
+    async (itemId: string) => {
+      setIsBusy(true);
+      setError(null);
+      try {
+        await itemsApi.useItem(itemId);
+        await refresh();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Use failed");
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [refresh],
+  );
+
+  return { data, isLoading, isBusy, error, refresh, buyItem, equipItem, consumeItem };
 }

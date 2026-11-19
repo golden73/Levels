@@ -1,4 +1,10 @@
-export type ShopItemType = "boost" | "armor" | "accessory" | "cosmetic" | "legacy";
+export type ShopItemType =
+  | "boost"
+  | "armor"
+  | "accessory"
+  | "cosmetic"
+  | "rare"
+  | "legacy";
 
 export interface ShopItem {
   id: string;
@@ -8,6 +14,8 @@ export interface ShopItem {
   icon: string;
   bonus: string;
   type: ShopItemType;
+  consumable?: boolean;
+  effect?: "skip_daily";
 }
 
 export const SHOP_ITEMS: ShopItem[] = [
@@ -64,6 +72,17 @@ export const SHOP_ITEMS: ShopItem[] = [
     icon: "🧥",
     bonus: "+10 Presence (flavor)",
     type: "cosmetic",
+  },
+  {
+    id: "shadow-rest-pass",
+    name: "Shadow Rest Pass",
+    description: "A rare pass that lets you skip today's daily training.",
+    cost: 200,
+    icon: "🌑",
+    bonus: "Consume to complete today's daily quests instantly",
+    type: "rare",
+    consumable: true,
+    effect: "skip_daily",
   },
 ];
 

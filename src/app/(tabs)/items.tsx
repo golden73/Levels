@@ -25,7 +25,7 @@ function formatLegacyName(id: string): string {
 type ItemFilter = "all" | "owned" | "unowned";
 
 export default function ItemsScreen() {
-  const { data, isLoading, isBusy, error, refresh, buyItem, equipItem } =
+  const { data, isLoading, isBusy, error, refresh, buyItem, equipItem, consumeItem } =
     useItems();
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<ItemFilter>("all");
@@ -166,12 +166,21 @@ export default function ItemsScreen() {
           const isEquipped = equippedId === item.id;
           const canBuy = !isOwned && gold >= item.cost;
 
+          const isConsumable = Boolean(item.consumable);
+
           return (
             <View key={item.id} style={styles.itemCard}>
               <View style={styles.itemHeader}>
                 <Text style={styles.icon}>{item.icon}</Text>
                 <View style={styles.itemInfo}>
-                  <Text style={styles.itemType}>{item.type.toUpperCase()}</Text>
+                  <Text
+                    style={[
+                      styles.itemType,
+                      item.type === "rare" && styles.itemTypeRare,
+                    ]}
+                  >
+                    {item.type.toUpperCase()}
+                  </Text>
                   <Text style={styles.itemName}>{item.name}</Text>
                   <Text style={styles.muted}>{item.description}</Text>
                   {item.bonus ? (
@@ -190,6 +199,14 @@ export default function ItemsScreen() {
                     loading={isBusy}
                     onPress={() => void buyItem(item.id)}
                     disabled={!canBuy || isBusy}
+                    style={styles.actionBtn}
+                  />
+                ) : isConsumable ? (
+                  <Button
+                    title="Use"
+                    loading={isBusy}
+                    onPress={() => void consumeItem(item.id)}
+                    disabled={isBusy}
                     style={styles.actionBtn}
                   />
                 ) : (
@@ -316,6 +333,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 1,
     marginBottom: 2,
+  },
+  itemTypeRare: {
+    color: colors.gold,
   },
   itemName: { color: colors.text, ...typography.heading, marginBottom: 2 },
   bonus: { color: colors.neon, ...typography.small, marginTop: 4 },

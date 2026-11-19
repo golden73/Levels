@@ -100,4 +100,35 @@ export const itemsApi = {
       .eq("item_id", itemId);
     if (error) throw new Error(error.message);
   },
+
+  async useItem(itemId: string): Promise<void> {
+    const userId = await requireUserId();
+    const item = SHOP_ITEMS.find((i) => i.id === itemId);
+    if (!item || !item.consumable) throw new Error("Item cannot be used");
+
+    const { data: owned, error: ownedErr } = await supabase
+      .from("user_items")
+      .select("item_id")
+      .eq("user_id", userId)
+      .eq("item_id", itemId)
+      .maybeSingle();
+    if (ownedErr) throw new Error(ownedErr.message);
+    if (!owned) throw new Error("Item not owned");
+
+    if (item.effect === "skip_daily") {
+      const today = new Date().toISOString().slice(0, 10);
+      const { error: progressErr } = await supabase
+        .from("progress")
+        .update({ quest_mask: "1111", last_reset: today })
+        .eq("user_id", userId);
+      if (progressErr) throw new Error(progressErr.message);
+    }
+
+    const { error: consumeErr } = await supabase
+      .from("user_items")
+      .delete()
+      .eq("user_id", userId)
+      .eq("item_id", itemId);
+    if (consumeErr) throw new Error(consumeErr.message);
+  },
 };
