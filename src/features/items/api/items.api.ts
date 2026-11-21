@@ -1,4 +1,5 @@
 import { supabase } from "../../../services/api/supabase";
+import { getLocalDateKey } from "../../../shared/utils/date";
 import { SHOP_ITEMS, type ShopItem } from "../catalog";
 
 export interface ItemsState {
@@ -116,7 +117,7 @@ export const itemsApi = {
     if (!owned) throw new Error("Item not owned");
 
     if (item.effect === "skip_daily") {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalDateKey();
       const { error: progressErr } = await supabase
         .from("progress")
         .update({ quest_mask: "1111", last_reset: today })

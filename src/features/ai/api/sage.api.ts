@@ -1,5 +1,6 @@
 import { supabase } from "../../../services/api/supabase";
 import { storage } from "../../../services/storage/storage";
+import { getLocalDateKey } from "../../../shared/utils/date";
 import {
   sageResponseSchema,
   type SageGameContext,
@@ -11,7 +12,7 @@ import {
 const DAILY_INSIGHT_KEY_PREFIX = "sage.dailyInsight";
 
 function todayKey() {
-  return new Date().toISOString().slice(0, 10);
+  return getLocalDateKey();
 }
 
 function clamp(n: number, min: number, max: number) {
