@@ -22,27 +22,26 @@ type ProviderConfig = {
   adapter: AdapterType;
 };
 
-// Verify current free model before deploy.
 const PROVIDERS: ProviderConfig[] = [
   {
     name: "gemini",
     url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
     key: Deno.env.get("GEMINI_API_KEY"),
-    model: "gemini-2.0-flash", // verify current free model before deploy
+    model: "gemini-3.5-flash-lite",
     adapter: "openai",
   },
   {
     name: "groq",
     url: "https://api.groq.com/openai/v1/chat/completions",
     key: Deno.env.get("GROQ_API_KEY"),
-    model: "llama-3.1-8b-instant", // verify current free model before deploy
+    model: "openai/gpt-oss-120b",
     adapter: "openai",
   },
   {
     name: "openrouter",
     url: "https://openrouter.ai/api/v1/chat/completions",
     key: Deno.env.get("OPENROUTER_API_KEY"),
-    model: "meta-llama/llama-3.1-8b-instruct:free", // verify current free model before deploy (must end in :free)
+    model: "google/gemma-4-31b-it:free", // must end in :free
     adapter: "openai",
   },
   {
