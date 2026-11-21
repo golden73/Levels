@@ -266,7 +266,7 @@ export default function ItemsScreen() {
 const styles = StyleSheet.create({
   scroll: { paddingBottom: spacing.xl },
   center: { textAlign: "center", marginTop: spacing.xl },
-  error: { color: "#ff6b6b", textAlign: "center", marginBottom: spacing.md },
+  error: { color: colors.danger, textAlign: "center", marginBottom: spacing.md },
   title: { marginBottom: spacing.md },
   section: { marginBottom: spacing.md },
   card: {

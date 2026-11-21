@@ -199,7 +199,7 @@ export default function StatsScreen() {
 const styles = StyleSheet.create({
   scroll: { paddingBottom: spacing.xl },
   center: { textAlign: "center", marginTop: spacing.xl },
-  error: { color: "#ff6b6b" },
+  error: { color: colors.danger },
   card: {
     backgroundColor: colors.surfaceLight,
     borderRadius: 12,
