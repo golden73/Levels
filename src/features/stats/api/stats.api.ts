@@ -1,4 +1,5 @@
 import { supabase } from "../../../services/api/supabase";
+import { getLocalDateKey } from "../../../shared/utils/date";
 import { levelApi, type LevelInfo, type ProgressRow } from "../../level/api/level.api";
 
 export interface CategoryExp {
@@ -61,7 +62,7 @@ async function getHistory(days = 14): Promise<DailyHistoryEntry[]> {
 
   const since = new Date();
   since.setDate(since.getDate() - (days - 1));
-  const sinceDate = since.toISOString().slice(0, 10);
+  const sinceDate = getLocalDateKey(since);
 
   const { data, error } = await supabase
     .from("daily_progress")
@@ -91,7 +92,7 @@ async function getHistory(days = 14): Promise<DailyHistoryEntry[]> {
   for (let i = 0; i < days; i++) {
     const d = new Date(since);
     d.setDate(since.getDate() + i);
-    const key = d.toISOString().slice(0, 10);
+    const key = getLocalDateKey(d);
     history.push(
       byDate.get(key) ?? {
         date: key,

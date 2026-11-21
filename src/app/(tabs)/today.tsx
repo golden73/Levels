@@ -8,17 +8,14 @@ import {
   View,
 } from "react-native";
 import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Text } from "../../shared/components/ui/Text";
 import { Button } from "../../shared/components/ui/Button";
+import { SystemAnnouncement } from "../../shared/components/system/SystemAnnouncement";
 import { useToday } from "../../features/level/hooks/useToday";
 import { colors, spacing, typography } from "../../theme";
-
-function msUntilNextUtcMidnight(now = Date.now()): number {
-  const d = new Date(now);
-  const next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
-  return Math.max(0, next - now);
-}
+import { msUntilNextLocalMidnight } from "../../shared/utils/date";
 
 function formatCountdown(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -42,11 +39,18 @@ export default function TodayScreen() {
     isSaving,
     error,
     refresh,
+    applyPendingTargets,
   } = useToday();
 
   const [xpAnim] = useState(() => new Animated.Value(0));
   const [refreshing, setRefreshing] = useState(false);
-  const [countdownMs, setCountdownMs] = useState(msUntilNextUtcMidnight());
+  const [countdownMs, setCountdownMs] = useState(msUntilNextLocalMidnight());
+  const [announcement, setAnnouncement] = useState<string | null>(null);
+
+  const handleSubmit = useCallback(async () => {
+    const ok = await submitQuests();
+    if (ok) setAnnouncement("Quest progress saved. EXP and gold updated.");
+  }, [submitQuests]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -66,10 +70,10 @@ export default function TodayScreen() {
     }).start();
   }, [level.xp_percent, xpAnim]);
 
-  // Countdown to next daily quest reset (UTC midnight, matching server reset logic)
+  // Countdown to next daily quest reset (local midnight, device timezone)
   useEffect(() => {
     const tick = () => {
-      const remaining = msUntilNextUtcMidnight();
+      const remaining = msUntilNextLocalMidnight();
       setCountdownMs(remaining);
       if (remaining <= 1000) {
         void refresh();
@@ -79,6 +83,12 @@ export default function TodayScreen() {
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [refresh]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void applyPendingTargets();
+    }, [applyPendingTargets]),
+  );
 
   const width = xpAnim.interpolate({
     inputRange: [0, 100],
@@ -95,6 +105,13 @@ export default function TodayScreen() {
 
   return (
     <Screen>
+      <SystemAnnouncement
+        visible={!!announcement}
+        title="Quest Update"
+        message={announcement ?? ""}
+        variant="banner"
+        onDismiss={() => setAnnouncement(null)}
+      />
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={
@@ -158,7 +175,7 @@ export default function TodayScreen() {
         <Button
           title={isSaving ? "Saving..." : "COMPLETE QUEST"}
           loading={isSaving}
-          onPress={() => void submitQuests()}
+          onPress={() => void handleSubmit()}
         />
       </ScrollView>
     </Screen>

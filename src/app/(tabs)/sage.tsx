@@ -1,0 +1,307 @@
+import { useMemo, useRef, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { Screen } from "../../shared/components/layout/Screen";
+import { Button } from "../../shared/components/ui/Button";
+import { Text } from "../../shared/components/ui/Text";
+import { useSage } from "../../features/ai/hooks/useSage";
+import type { SageSuggestion } from "../../features/ai/schemas";
+import { colors, spacing, typography } from "../../theme";
+
+function SuggestionCard({
+  suggestion,
+  onApply,
+  busy,
+}: {
+  suggestion: SageSuggestion;
+  onApply: () => void;
+  busy?: boolean;
+}) {
+  const targets = suggestion.questTargets;
+  return (
+    <View style={styles.suggestionCard}>
+      <Text style={styles.suggestionLabel}>SUGGESTION</Text>
+      <Text style={styles.suggestionTitle}>{suggestion.title}</Text>
+      <Text style={styles.suggestionSummary}>{suggestion.summary}</Text>
+      {targets ? (
+        <Text style={styles.suggestionTargets}>
+          Targets: {targets.pushups ?? 0} push-ups · {targets.situps ?? 0} sit-ups ·{" "}
+          {targets.squats ?? 0} squats · {targets.run_m ?? 0}m run
+        </Text>
+      ) : null}
+      {targets ? (
+        <Button
+          title={busy ? "Applying..." : "Apply to Today"}
+          loading={busy}
+          onPress={onApply}
+          style={styles.applyBtn}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+export default function SageScreen() {
+  const router = useRouter();
+  const {
+    messages,
+    insight,
+    isLoading,
+    isInsightLoading,
+    error,
+    quickReplies,
+    sendMessage,
+    applySuggestion,
+  } = useSage();
+  const [input, setInput] = useState("");
+  const [applyingId, setApplyingId] = useState<string | null>(null);
+  const scrollRef = useRef<any>(null);
+
+  const insightText = useMemo(() => insight?.reply ?? null, [insight]);
+
+  const onSend = async (text?: string, kind: "chat" | "task_suggestion" = "chat") => {
+    const value = (text ?? input).trim();
+    if (!value) return;
+    setInput("");
+    await sendMessage(value, kind);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+  };
+
+  const handleApply = async (messageId: string, suggestion: SageSuggestion) => {
+    setApplyingId(messageId);
+    try {
+      await applySuggestion(suggestion);
+      router.push("/(tabs)/today");
+    } finally {
+      setApplyingId(null);
+    }
+  };
+
+  return (
+    <Screen>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 80 : 0}
+      >
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+        >
+          <Text variant="heading" style={styles.title}>
+            Great Sage
+          </Text>
+
+          <View style={styles.insightCard}>
+            <Text style={styles.insightLabel}>DAILY INSIGHT</Text>
+            {isInsightLoading ? (
+              <Text style={styles.muted}>Analyzing your progress...</Text>
+            ) : (
+              <Text style={styles.insightText}>
+                {insightText ?? "Complete quests to generate your first insight."}
+              </Text>
+            )}
+            {insight?.suggestion ? (
+              <SuggestionCard
+                suggestion={insight.suggestion}
+                onApply={() => void handleApply("insight", insight.suggestion!)}
+                busy={applyingId === "insight"}
+              />
+            ) : null}
+          </View>
+
+          <View style={styles.chat}>
+            {messages.map((msg) => (
+              <View key={msg.id} style={styles.messageWrap}>
+                <View
+                  style={[
+                    styles.bubble,
+                    msg.role === "user" ? styles.userBubble : styles.sageBubble,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.messageText,
+                      msg.role === "user" && styles.userMessageText,
+                    ]}
+                  >
+                    {msg.text}
+                  </Text>
+                </View>
+                {msg.role === "sage" && msg.suggestion ? (
+                  <SuggestionCard
+                    suggestion={msg.suggestion}
+                    onApply={() => void handleApply(msg.id, msg.suggestion!)}
+                    busy={applyingId === msg.id}
+                  />
+                ) : null}
+              </View>
+            ))}
+            {isLoading ? (
+              <View style={[styles.bubble, styles.sageBubble]}>
+                <Text style={styles.muted}>Great Sage is thinking...</Text>
+              </View>
+            ) : null}
+          </View>
+
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+
+          <View style={styles.chips}>
+            {quickReplies.map((chip) => (
+              <Pressable
+                key={chip}
+                style={styles.chip}
+                onPress={() =>
+                  void onSend(
+                    chip,
+                    chip.toLowerCase().includes("suggest") ? "task_suggestion" : "chat",
+                  )
+                }
+              >
+                <Text style={styles.chipText}>{chip}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </ScrollView>
+
+        <View style={styles.inputRow}>
+          <TextInput
+            style={styles.input}
+            value={input}
+            onChangeText={setInput}
+            placeholder="Ask Great Sage..."
+            placeholderTextColor={colors.textMuted}
+            multiline
+            editable={!isLoading}
+          />
+          <Pressable
+            style={[styles.sendBtn, (!input.trim() || isLoading) && styles.sendBtnDisabled]}
+            onPress={() => void onSend()}
+            disabled={!input.trim() || isLoading}
+          >
+            <Text style={styles.sendText}>Send</Text>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  scroll: { paddingBottom: spacing.lg },
+  title: { marginBottom: spacing.md },
+  insightCard: {
+    backgroundColor: colors.surfaceLight,
+    borderRadius: 12,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+    borderWidth: 1,
+    borderColor: "rgba(0,212,255,0.25)",
+  },
+  insightLabel: {
+    color: colors.systemBlue,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1.5,
+    marginBottom: spacing.xs,
+  },
+  insightText: { color: colors.text, ...typography.body, lineHeight: 20 },
+  muted: { color: colors.textMuted, ...typography.small },
+  chat: { gap: spacing.sm, marginBottom: spacing.md },
+  messageWrap: { gap: spacing.sm },
+  bubble: {
+    maxWidth: "92%",
+    borderRadius: 12,
+    padding: spacing.md,
+  },
+  userBubble: {
+    alignSelf: "flex-end",
+    backgroundColor: "rgba(255,215,0,0.15)",
+    borderWidth: 1,
+    borderColor: "rgba(255,215,0,0.35)",
+  },
+  sageBubble: {
+    alignSelf: "flex-start",
+    backgroundColor: colors.surfaceLight,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  messageText: { color: colors.text, ...typography.body, lineHeight: 20 },
+  userMessageText: { color: colors.text },
+  suggestionCard: {
+    alignSelf: "flex-start",
+    width: "100%",
+    backgroundColor: "rgba(0,255,204,0.06)",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(0,255,204,0.25)",
+    padding: spacing.md,
+  },
+  suggestionLabel: {
+    color: colors.neon,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 1.5,
+    marginBottom: 4,
+  },
+  suggestionTitle: { color: colors.text, fontWeight: "700", marginBottom: 4 },
+  suggestionSummary: { color: colors.textMuted, ...typography.small, lineHeight: 18 },
+  suggestionTargets: { color: colors.gold, ...typography.small, marginTop: spacing.sm },
+  applyBtn: { marginTop: spacing.sm, marginBottom: 0 },
+  chips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  chip: {
+    backgroundColor: colors.surfaceLight,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  chipText: { color: colors.text, fontSize: 12 },
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    backgroundColor: colors.surfaceLight,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    color: colors.text,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  sendBtn: {
+    backgroundColor: colors.gold,
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    justifyContent: "center",
+  },
+  sendBtnDisabled: { opacity: 0.5 },
+  sendText: { color: colors.background, fontWeight: "700" },
+  error: { color: "#ff6b6b", textAlign: "center", marginBottom: spacing.sm },
+});

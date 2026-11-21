@@ -1,4 +1,5 @@
 import { supabase } from "../../../services/api/supabase";
+import { getLocalDateKey } from "../../../shared/utils/date";
 
 export interface ProgressRow {
   pushups: number;
@@ -58,8 +59,8 @@ export const levelApi = {
 
     let row = progress as ProgressRow;
 
-    // Daily reset: new day → clear checkboxes
-    const today = new Date().toISOString().slice(0, 10);
+    // Daily reset: new local day → clear checkboxes
+    const today = getLocalDateKey();
     if (row.last_reset !== today) {
       await supabase
         .from("progress")
@@ -78,7 +79,7 @@ export const levelApi = {
   /** Adds reps to the totals, stores the updated checkbox mask, logs daily history, and awards gold. */
   async saveQuests(save: QuestSave): Promise<void> {
     const userId = await requireUserId();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateKey();
 
     // Fetch current totals, then write incremented values
     // (supabase-js has no SQL-increment support in the query builder)
