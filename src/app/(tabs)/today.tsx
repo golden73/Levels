@@ -1,5 +1,7 @@
 import {
   Animated,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -7,24 +9,44 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Text } from "../../shared/components/ui/Text";
 import { Button } from "../../shared/components/ui/Button";
 import { SystemAnnouncement } from "../../shared/components/system/SystemAnnouncement";
-import { useToday } from "../../features/level/hooks/useToday";
-import { colors, spacing, typography } from "../../theme";
-import { msUntilNextLocalMidnight } from "../../shared/utils/date";
+import { useToday, type Quest } from "../../features/level/hooks/useToday";
+import { colors, fonts, spacing, typography } from "../../theme";
+import { getLocalDateKey, msUntilNextLocalMidnight } from "../../shared/utils/date";
+import { storage } from "../../services/storage/storage";
+
+const PENALTIES_ENABLED = false;
+const NOTIFICATION_SEEN_KEY = "today.notificationSeenDate";
+
+const QUEST_META: Record<string, { unit: string; target?: number; max: number; inputLabel: string }> = {
+  pushups: { unit: "reps", target: 100, max: 500, inputLabel: "Push-ups count" },
+  situps: { unit: "reps", target: 100, max: 500, inputLabel: "Sit-ups count" },
+  squats: { unit: "reps", target: 100, max: 500, inputLabel: "Squats count" },
+  run_m: { unit: "meters", target: 10000, max: 50000, inputLabel: "Run meters count" },
+};
 
 function formatCountdown(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  return [hours, minutes, seconds]
-    .map((v) => String(v).padStart(2, "0"))
-    .join(":");
+  return [hours, minutes, seconds].map((v) => String(v).padStart(2, "0")).join(":");
+}
+
+function getQuestMeta(quest: Quest) {
+  const fallback = QUEST_META[quest.key];
+  return {
+    unit: quest.unit ?? fallback?.unit ?? "reps",
+    target: quest.target ?? fallback?.target,
+    max: quest.max ?? fallback?.max ?? 99999,
+    inputLabel: fallback?.inputLabel ?? `${quest.label} count`,
+  };
 }
 
 export default function TodayScreen() {
@@ -34,7 +56,6 @@ export default function TodayScreen() {
     setQuestValue,
     submitQuests,
     level,
-    username,
     isLoading,
     isSaving,
     error,
@@ -46,10 +67,20 @@ export default function TodayScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [countdownMs, setCountdownMs] = useState(msUntilNextLocalMidnight());
   const [announcement, setAnnouncement] = useState<string | null>(null);
+  const [showNotification, setShowNotification] = useState(false);
+  const midnightRefreshDayRef = useRef<string | null>(null);
 
   const handleSubmit = useCallback(async () => {
-    const ok = await submitQuests();
-    if (ok) setAnnouncement("Quest progress saved. EXP and gold updated.");
+    const result = await submitQuests();
+    if (result.ok) {
+      const exp = Math.round(result.expGained * 10) / 10;
+      const gold = Math.round(result.goldGained);
+      const msg =
+        Number.isFinite(exp) && Number.isFinite(gold)
+          ? `+${exp} EXP, +${gold} gold`
+          : "Quest progress saved. EXP and gold updated.";
+      setAnnouncement(msg);
+    }
   }, [submitQuests]);
 
   const onRefresh = useCallback(async () => {
@@ -61,7 +92,6 @@ export default function TodayScreen() {
     }
   }, [refresh]);
 
-  // Animate the XP bar whenever level data changes
   useEffect(() => {
     Animated.timing(xpAnim, {
       toValue: level.xp_percent,
@@ -70,13 +100,17 @@ export default function TodayScreen() {
     }).start();
   }, [level.xp_percent, xpAnim]);
 
-  // Countdown to next daily quest reset (local midnight, device timezone)
+  // Countdown to next local midnight; refresh once per local day at boundary.
   useEffect(() => {
     const tick = () => {
       const remaining = msUntilNextLocalMidnight();
       setCountdownMs(remaining);
       if (remaining <= 1000) {
-        void refresh();
+        const today = getLocalDateKey();
+        if (midnightRefreshDayRef.current !== today) {
+          midnightRefreshDayRef.current = today;
+          void refresh();
+        }
       }
     };
     tick();
@@ -90,10 +124,26 @@ export default function TodayScreen() {
     }, [applyPendingTargets]),
   );
 
+  useEffect(() => {
+    void (async () => {
+      const today = getLocalDateKey();
+      const seen = await storage.get<string>(NOTIFICATION_SEEN_KEY);
+      if (seen !== today) {
+        setShowNotification(true);
+        await storage.set(NOTIFICATION_SEEN_KEY, today);
+      }
+    })();
+  }, []);
+
   const width = xpAnim.interpolate({
     inputRange: [0, 100],
     outputRange: ["0%", "100%"],
   });
+
+  const doneCount = quests.filter((q) => q.done).length;
+  const totalCount = quests.length;
+  const allDone = totalCount > 0 && doneCount === totalCount;
+  const urgent = countdownMs < 2 * 60 * 60 * 1000;
 
   if (isLoading) {
     return (
@@ -112,98 +162,184 @@ export default function TodayScreen() {
         variant="banner"
         onDismiss={() => setAnnouncement(null)}
       />
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void onRefresh()}
-            tintColor={colors.gold}
-          />
-        }
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 80 : 0}
       >
-        {/* Level card */}
-        <View style={styles.levelCard}>
-          <Text style={styles.welcome}>Welcome, {username}</Text>
-          <Text style={styles.levelText}>Level {level.level}</Text>
-          <View style={styles.xpBg}>
-            <Animated.View style={[styles.xpFill, { width }]} />
-          </View>
-          <Text style={styles.xpLabel}>
-            {Number(level.exp_within_level).toFixed(1)} /{" "}
-            {Number(level.exp_needed_to_clear_level).toFixed(1)} EXP
-          </Text>
-        </View>
-
-        {/* Daily quest checklist */}
-        <Text variant="heading" style={styles.questHeading}>
-          Daily Quest: Strength Training
-        </Text>
-        <Text
-          style={[
-            styles.resetTimer,
-            countdownMs < 2 * 60 * 60 * 1000 && styles.resetTimerUrgent,
-          ]}
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void onRefresh()}
+              tintColor={colors.gold}
+            />
+          }
         >
-          Resets in {formatCountdown(countdownMs)}
-        </Text>
-        <View style={styles.questList}>
-          {quests.map((quest) => (
-            <Pressable
-              key={quest.key}
-              style={[styles.questRow, quest.done && styles.questDone]}
-              onPress={() => toggleQuest(quest.key)}
-            >
-              <View style={[styles.checkbox, quest.done && styles.checkboxOn]}>
-                {quest.done ? <Text style={styles.checkMark}>✓</Text> : null}
+          {showNotification ? (
+            <View style={styles.notificationStrip}>
+              <Ionicons name="notifications-outline" size={16} color={colors.systemBlue} />
+              <Text style={styles.notificationText} numberOfLines={1}>
+                Daily quest: Strength training has arrived.
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.statusCard}>
+            <View style={styles.statusTop}>
+              <View style={styles.statusLeft}>
+                <Text style={styles.welcome}>Player</Text>
+                <Text style={styles.levelText}>Level {level.level}</Text>
               </View>
-              <Text style={styles.questLabel}>{quest.label}</Text>
-              <TextInput
-                style={styles.questInput}
-                placeholder="reps"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="number-pad"
-                value={quest.value}
-                onChangeText={(v) => setQuestValue(quest.key, v)}
+              <View style={styles.statusRight}>
+                {/* Streak/title/feat data not available yet; hide badge/title/feat banner. */}
+              </View>
+            </View>
+
+            <View style={styles.xpBg}>
+              <Animated.View style={[styles.xpFill, { width }]} />
+            </View>
+            <Text style={styles.xpLabel}>
+              {Number(level.exp_within_level).toFixed(1)} /{" "}
+              {Number(level.exp_needed_to_clear_level).toFixed(1)} EXP
+            </Text>
+          </View>
+
+          <View style={styles.questHeaderRow}>
+            <Text variant="heading" style={styles.questHeading}>
+              Daily Quest
+            </Text>
+            <Text style={styles.questProgress}>
+              {doneCount} of {totalCount} done
+            </Text>
+          </View>
+
+          <View style={styles.timerRow}>
+            <Text style={styles.timerLabel}>TIME REMAINING</Text>
+            <View style={styles.timerValueWrap}>
+              <Ionicons
+                name="time-outline"
+                size={16}
+                color={urgent ? colors.danger : colors.neon}
               />
-            </Pressable>
-          ))}
-        </View>
+              <Text style={[styles.resetTimer, urgent && styles.resetTimerUrgent]}>
+                {formatCountdown(countdownMs)}
+              </Text>
+            </View>
+          </View>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+          <View style={styles.questList}>
+            {quests.map((quest) => {
+              const meta = getQuestMeta(quest);
+              return (
+                <Pressable
+                  key={quest.key}
+                  style={[styles.questRow, quest.done && styles.questDone]}
+                  onPress={() => toggleQuest(quest.key)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: quest.done }}
+                  accessibilityLabel={quest.label}
+                >
+                  <View style={[styles.checkbox, quest.done && styles.checkboxOn]}>
+                    {quest.done ? <Text style={styles.checkMark}>✓</Text> : null}
+                  </View>
 
-        <Button
-          title={isSaving ? "Saving..." : "COMPLETE QUEST"}
-          loading={isSaving}
-          onPress={() => void handleSubmit()}
-        />
-      </ScrollView>
+                  <View style={styles.questInfo}>
+                    <Text style={styles.questLabel}>{quest.label}</Text>
+                    {typeof meta.target === "number" ? (
+                      <Text style={styles.questTarget}>target {meta.target}</Text>
+                    ) : null}
+                  </View>
+
+                  <TextInput
+                    style={styles.questInput}
+                    value={quest.value}
+                    onChangeText={(v) => setQuestValue(quest.key, v)}
+                    keyboardType="number-pad"
+                    inputMode="numeric"
+                    placeholder="0"
+                    placeholderTextColor={colors.textMuted}
+                    accessibilityLabel={meta.inputLabel}
+                    maxLength={String(meta.max).length}
+                  />
+                  <Text style={styles.unitLabel}>{meta.unit}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {PENALTIES_ENABLED ? (
+            <View style={styles.cautionStrip}>
+              <Text style={styles.cautionText}>
+                Caution: failing the daily quest will result in a penalty.
+              </Text>
+            </View>
+          ) : null}
+
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+
+          <Button
+            title={isSaving ? "Saving..." : "COMPLETE QUEST"}
+            loading={isSaving}
+            onPress={() => void handleSubmit()}
+            disabled={!allDone || isSaving}
+            style={styles.submitBtn}
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   scroll: { paddingBottom: spacing.xl },
   center: { textAlign: "center", marginTop: spacing.xl },
-  levelCard: {
+  notificationStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.surfaceLight,
+    borderRadius: 10,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  notificationText: {
+    flex: 1,
+    color: colors.text,
+    ...typography.small,
+  },
+  statusCard: {
     backgroundColor: colors.surfaceLight,
     borderRadius: 12,
     padding: spacing.lg,
     marginBottom: spacing.lg,
-    alignItems: "center",
   },
+  statusTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+  statusLeft: { flex: 1 },
+  statusRight: { alignItems: "flex-end", gap: spacing.xs },
   welcome: { color: colors.textMuted, ...typography.small },
   levelText: {
     color: colors.gold,
-    ...typography.title,
-    marginVertical: spacing.sm,
+    fontSize: 32,
+    fontWeight: "800",
+    marginTop: spacing.xs,
   },
   xpBg: {
     height: 12,
     borderRadius: 6,
     backgroundColor: colors.surface,
     width: "100%",
-    marginVertical: spacing.sm,
     overflow: "hidden",
   },
   xpFill: {
@@ -211,13 +347,32 @@ const styles = StyleSheet.create({
     backgroundColor: colors.gold,
     borderRadius: 6,
   },
-  xpLabel: { color: colors.textMuted, ...typography.small },
-  questHeading: { marginBottom: spacing.xs },
+  xpLabel: {
+    color: colors.textMuted,
+    fontFamily: fonts.mono,
+    fontSize: 12,
+    marginTop: spacing.sm,
+  },
+  questHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.xs,
+  },
+  questHeading: { marginBottom: 0 },
+  questProgress: { color: colors.textMuted, ...typography.small },
+  timerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: spacing.md,
+  },
+  timerLabel: { color: colors.textMuted, ...typography.small, letterSpacing: 1 },
+  timerValueWrap: { flexDirection: "row", alignItems: "center", gap: 6 },
   resetTimer: {
     color: colors.neon,
     fontSize: 16,
     fontWeight: "700",
-    marginBottom: spacing.md,
   },
   resetTimerUrgent: {
     color: colors.danger,
@@ -231,7 +386,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
     borderLeftColor: colors.border,
     padding: spacing.md,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   questDone: { borderLeftColor: colors.neon },
   checkbox: {
@@ -245,9 +400,11 @@ const styles = StyleSheet.create({
   },
   checkboxOn: { borderColor: colors.neon, backgroundColor: colors.successMuted },
   checkMark: { color: colors.neon, fontWeight: "700" },
-  questLabel: { flex: 1 },
+  questInfo: { flex: 1 },
+  questLabel: { color: colors.text, fontWeight: "500" },
+  questTarget: { color: colors.textMuted, ...typography.small, marginTop: 2 },
   questInput: {
-    width: 80,
+    width: 72,
     backgroundColor: colors.surface,
     borderRadius: 6,
     color: colors.text,
@@ -255,5 +412,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     textAlign: "right",
   },
+  unitLabel: {
+    width: 44,
+    color: colors.textMuted,
+    ...typography.small,
+  },
+  cautionStrip: {
+    backgroundColor: colors.dangerMuted,
+    borderColor: colors.danger,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: spacing.md,
+    marginTop: spacing.md,
+  },
+  cautionText: { color: colors.danger, ...typography.small },
   error: { color: colors.danger, textAlign: "center", marginTop: spacing.md },
+  submitBtn: { marginTop: spacing.lg },
 });
