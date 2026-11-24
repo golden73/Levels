@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   resetTimerUrgent: {
-    color: "#ff6b6b",
+    color: colors.danger,
   },
   questList: { gap: spacing.sm },
   questRow: {
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  checkboxOn: { borderColor: colors.neon, backgroundColor: "rgba(0,255,204,0.15)" },
+  checkboxOn: { borderColor: colors.neon, backgroundColor: colors.successMuted },
   checkMark: { color: colors.neon, fontWeight: "700" },
   questLabel: { flex: 1 },
   questInput: {
@@ -255,5 +255,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     textAlign: "right",
   },
-  error: { color: "#ff6b6b", textAlign: "center", marginTop: spacing.md },
+  error: { color: colors.danger, textAlign: "center", marginTop: spacing.md },
 });

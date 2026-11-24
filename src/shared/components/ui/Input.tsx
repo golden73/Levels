@@ -76,8 +76,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   fieldFocused: { borderColor: colors.gold },
-  fieldError: { borderColor: "#ff6b6b" },
+  fieldError: { borderColor: colors.danger },
   input: { flex: 1, color: colors.text, padding: 14 },
   eye: { paddingHorizontal: spacing.md },
-  error: { color: "#ff6b6b", marginTop: spacing.xs, fontSize: 12 },
+  error: { color: colors.danger, marginTop: spacing.xs, fontSize: 12 },
 });

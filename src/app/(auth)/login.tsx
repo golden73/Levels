@@ -118,12 +118,12 @@ const styles = StyleSheet.create({
   form: { width: "100%" },
   linkButton: { marginTop: spacing.md },
   errorBanner: {
-    backgroundColor: "rgba(255, 107, 107, 0.12)",
-    borderColor: "#ff6b6b",
+    backgroundColor: colors.dangerMuted,
+    borderColor: colors.danger,
     borderWidth: 1,
     borderRadius: 8,
     padding: spacing.sm + 2,
     marginVertical: spacing.sm,
   },
-  errorText: { color: "#ff6b6b", textAlign: "center", fontSize: 13 },
+  errorText: { color: colors.danger, textAlign: "center", fontSize: 13 },
 });

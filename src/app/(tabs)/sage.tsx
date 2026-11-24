@@ -303,5 +303,5 @@ const styles = StyleSheet.create({
   },
   sendBtnDisabled: { opacity: 0.5 },
   sendText: { color: colors.background, fontWeight: "700" },
-  error: { color: "#ff6b6b", textAlign: "center", marginBottom: spacing.sm },
+  error: { color: colors.danger, textAlign: "center", marginBottom: spacing.sm },
 });
