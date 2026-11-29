@@ -3,7 +3,7 @@
 A Solo Leveling–inspired habit and fitness gamification app for Android. Complete
 daily quests (push-ups, sit-ups, squats, steps), earn EXP, and level up.
 
-**Status:** Early development — auth, daily quests, and the XP/leveling system are live.
+**Status:** Early development — auth (username or email), daily quests, and the XP/leveling system are live.
 
 ## Tech Stack
 
@@ -60,6 +60,7 @@ Run the SQL migrations in **Supabase Dashboard → SQL Editor** in order:
 - [`supabase/migrations/0004_ai_insight_cache.sql`](supabase/migrations/0004_ai_insight_cache.sql) — daily AI insight cache
 - [`supabase/migrations/0005_ai_usage.sql`](supabase/migrations/0005_ai_usage.sql) — per-user daily AI usage cap
 - [`supabase/migrations/0006_rename_run_to_steps.sql`](supabase/migrations/0006_rename_run_to_steps.sql) — renames the run quest to steps (values unchanged)
+- [`supabase/migrations/0007_username_login.sql`](supabase/migrations/0007_username_login.sql) — resolves usernames to emails for login
 
 ### 4. Configure AI / Great Sage (optional, free providers with fallback)
 The app uses a mock Sage by default in the current client until you configure and enable the Edge Function flow as needed. To enable the real multi-provider Edge Function:

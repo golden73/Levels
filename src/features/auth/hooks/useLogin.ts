@@ -13,7 +13,7 @@ export function useLogin() {
     if (!parsed.success) {
       return false;
     }
-    return login(values.email, values.password);
+    return login(values.identifier, values.password);
   }
 
   return { submit, isLoading, error, clearError };
