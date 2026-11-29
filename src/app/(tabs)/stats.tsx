@@ -30,7 +30,7 @@ interface StatDef {
 
 const STATS: StatDef[] = [
   { key: "STR", name: "Strength", categories: ["pushups", "situps", "squats"], color: colors.gold },
-  { key: "END", name: "Endurance", categories: ["run_m"], color: colors.gold },
+  { key: "END", name: "Endurance", categories: ["steps"], color: colors.gold },
   { key: "INT", name: "Intelligence", categories: ["intelligence"], color: colors.neon },
   { key: "DIS", name: "Discipline", categories: ["work"], color: colors.neon },
 ];
@@ -76,7 +76,7 @@ function sumCategoryExp(
 }
 
 function statExpFromHistoryDay(
-  day: { pushups: number; situps: number; squats: number; run_m: number; intelligence: number; work: number },
+  day: { pushups: number; situps: number; squats: number; steps: number; intelligence: number; work: number },
   categoryKeys: string[],
 ): number {
   // Derive EXP using same rates as stats.api.ts
@@ -84,7 +84,7 @@ function statExpFromHistoryDay(
   for (const key of categoryKeys) {
     const raw = Number(day[key as keyof typeof day] ?? 0);
     if (key === "pushups" || key === "situps" || key === "squats") exp += raw / 25;
-    else if (key === "run_m") exp += raw / 1600;
+    else if (key === "steps") exp += raw / 1600;
     else if (key === "intelligence") exp += raw * 2;
     else if (key === "work") exp += raw * 1;
   }
@@ -387,7 +387,7 @@ export default function StatsScreen() {
               <View style={styles.dayDetail}>
                 <Text style={styles.dayDetailTitle}>{selectedDay.date}</Text>
                 <Text style={styles.dayDetailText}>
-                  {Number(selectedDay.exp).toFixed(1)} EXP · Push {Number(selectedDay.pushups)} · Sit {Number(selectedDay.situps)} · Squat {Number(selectedDay.squats)} · Run {Number(selectedDay.run_m)}m
+                  {Number(selectedDay.exp).toFixed(1)} EXP · Push {Number(selectedDay.pushups)} · Sit {Number(selectedDay.situps)} · Squat {Number(selectedDay.squats)} · Steps {Number(selectedDay.steps)}
                 </Text>
               </View>
             ) : null}

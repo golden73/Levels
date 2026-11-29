@@ -13,17 +13,39 @@ import {
 export interface Quest {
   key: (typeof QUEST_KEYS)[number];
   label: string;
-  /** Reps entered by the user this session. */
+  /** Values entered by the user this session. */
   value: string;
   done: boolean;
+  target?: number;
+  unit?: string;
+  max?: number;
 }
 
-const initialQuests: Quest[] = [
-  { key: "pushups", label: "Push-Ups", value: "", done: false },
-  { key: "situps", label: "Sit-Ups", value: "", done: false },
-  { key: "squats", label: "Squats", value: "", done: false },
-  { key: "run_m", label: "Run (meters)", value: "", done: false },
-];
+export interface QuestSubmitResult {
+  ok: boolean;
+  expGained: number;
+  goldGained: number;
+}
+
+export const QUEST_CONFIG: Record<
+  (typeof QUEST_KEYS)[number],
+  { label: string; unit: string; target: number; max: number }
+> = {
+  pushups: { label: "Push-Ups", unit: "reps", target: 100, max: 500 },
+  situps: { label: "Sit-Ups", unit: "reps", target: 100, max: 500 },
+  squats: { label: "Squats", unit: "reps", target: 100, max: 500 },
+  steps: { label: "Steps", unit: "steps", target: 10000, max: 50000 },
+};
+
+const initialQuests: Quest[] = QUEST_KEYS.map((key) => ({
+  key,
+  label: QUEST_CONFIG[key].label,
+  value: "",
+  done: false,
+  target: QUEST_CONFIG[key].target,
+  unit: QUEST_CONFIG[key].unit,
+  max: QUEST_CONFIG[key].max,
+}));
 
 function maskFromQuests(quests: Quest[]): string {
   return QUEST_KEYS.map(
@@ -57,6 +79,7 @@ export function useToday() {
     if (!pending) return;
     setQuests((prev) =>
       prev.map((q) => {
+        if (q.value.trim() !== "") return q;
         const v = pending[q.key as keyof typeof pending];
         return typeof v === "number" ? { ...q, value: String(v) } : q;
       }),
@@ -92,13 +115,21 @@ export function useToday() {
   };
 
   const setQuestValue = (key: string, value: string) => {
+    const digitsOnly = value.replace(/[^0-9]/g, "");
     setQuests((prev) =>
-      prev.map((q) => (q.key === key ? { ...q, value } : q)),
+      prev.map((q) => {
+        if (q.key !== key) return q;
+        if (digitsOnly === "") return { ...q, value: "" };
+        const n = parseInt(digitsOnly, 10);
+        const max = q.max ?? QUEST_CONFIG[q.key].max;
+        const clamped = Math.min(Number.isFinite(n) ? n : 0, max);
+        return { ...q, value: String(clamped) };
+      }),
     );
   };
 
-  /** Submits entered reps + checkbox mask, then re-fetches level data. */
-  const submitQuests = async (): Promise<boolean> => {
+  /** Submits entered values + checkbox mask, then re-fetches level data. */
+  const submitQuests = async (): Promise<QuestSubmitResult> => {
     setIsSaving(true);
     setError(null);
     try {
@@ -110,18 +141,25 @@ export function useToday() {
         }),
       ) as Record<(typeof QUEST_KEYS)[number], number>;
 
+      const expGained =
+        reps.pushups / 25 +
+        reps.situps / 25 +
+        reps.squats / 25 +
+        reps.steps / 1600;
+      const goldGained = Math.max(0, Math.floor(expGained * 10));
+
       await levelApi.saveQuests({
         pushups: reps.pushups,
         situps: reps.situps,
         squats: reps.squats,
-        run_m: reps.run_m,
+        steps: reps.steps,
         mask: maskFromQuests(quests),
       });
       await refresh();
-      return true;
+      return { ok: true, expGained, goldGained };
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
-      return false;
+      return { ok: false, expGained: 0, goldGained: 0 };
     } finally {
       setIsSaving(false);
     }

@@ -39,7 +39,7 @@ function buildDailyInsight(context: SageGameContext): SageResponse {
   const targetPushups = clamp(20 + context.level * 2, 20, 120);
   const targetSitups = clamp(20 + context.level * 2, 20, 120);
   const targetSquats = clamp(20 + context.level * 2, 20, 120);
-  const targetRun = clamp(800 + context.level * 50, 800, 5000);
+  const targetSteps = clamp(800 + context.level * 50, 800, 5000);
 
   const suggestion: SageSuggestion = {
     type: "daily_plan",
@@ -52,7 +52,7 @@ function buildDailyInsight(context: SageGameContext): SageResponse {
       pushups: trend === "down" ? Math.round(targetPushups * 0.7) : targetPushups,
       situps: trend === "down" ? Math.round(targetSitups * 0.7) : targetSitups,
       squats: trend === "down" ? Math.round(targetSquats * 0.7) : targetSquats,
-      run_m: trend === "down" ? Math.round(targetRun * 0.7) : targetRun,
+      steps: trend === "down" ? Math.round(targetSteps * 0.7) : targetSteps,
     },
     difficulty: trend === "down" ? "easier" : "same",
   };
@@ -79,13 +79,13 @@ function buildTaskSuggestion(context: SageGameContext): SageResponse {
       pushups: Math.round(clamp(base * factor, 10, 200)),
       situps: Math.round(clamp(base * factor, 10, 200)),
       squats: Math.round(clamp(base * factor, 10, 200)),
-      run_m: Math.round(clamp((700 + context.level * 40) * factor, 500, 10000)),
+      steps: Math.round(clamp((700 + context.level * 40) * factor, 500, 10000)),
     },
     difficulty: easier ? "easier" : "same",
   };
   return {
     reply:
-      `[Great Sage] Suggested targets: ${suggestion.questTargets?.pushups} push-ups, ${suggestion.questTargets?.situps} sit-ups, ${suggestion.questTargets?.squats} squats, ${suggestion.questTargets?.run_m}m run. ` +
+      `[Great Sage] Suggested targets: ${suggestion.questTargets?.pushups} push-ups, ${suggestion.questTargets?.situps} sit-ups, ${suggestion.questTargets?.squats} squats, ${suggestion.questTargets?.steps} steps. ` +
       `You can apply this plan and adjust before saving.`,
     suggestion,
   };
@@ -102,7 +102,7 @@ function buildChatReply(message: string, context: SageGameContext): SageResponse
         pushups: clamp(15 + context.level, 10, 100),
         situps: clamp(15 + context.level, 10, 100),
         squats: clamp(15 + context.level, 10, 100),
-        run_m: clamp(600 + context.level * 30, 400, 4000),
+        steps: clamp(600 + context.level * 30, 400, 4000),
       },
       difficulty: "easier",
     };
@@ -120,7 +120,7 @@ function buildChatReply(message: string, context: SageGameContext): SageResponse
   if (m.includes("why") && m.includes("xp")) {
     return {
       reply:
-        "[Great Sage] EXP is earned from completed activity: 25 reps = 1 EXP and 1600m run = 1 EXP (with quest/level rules applied by the System). " +
+        "[Great Sage] EXP is earned from completed activity: 25 reps = 1 EXP and 1,600 steps = 1 EXP (with quest/level rules applied by the System). " +
         "If you expected more, check that you entered reps and saved today's quest.",
       suggestion: null,
     };
@@ -129,7 +129,7 @@ function buildChatReply(message: string, context: SageGameContext): SageResponse
   return {
     reply:
       `[System • Great Sage] Hunter ${context.username}, you are Level ${context.level} at ${context.xpPercent.toFixed(1)}% XP progress. ` +
-      "Complete your core quests (push-ups, sit-ups, squats, run) to gain EXP and gold. Ask me for a task suggestion or an easier plan.",
+      "Complete your core quests (push-ups, sit-ups, squats, steps) to gain EXP and gold. Ask me for a task suggestion or an easier plan.",
     suggestion: null,
   };
 }

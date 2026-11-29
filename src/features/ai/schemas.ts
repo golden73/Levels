@@ -5,7 +5,7 @@ export const questTargetsSchema = z
     pushups: z.number().int().min(0).max(500).optional(),
     situps: z.number().int().min(0).max(500).optional(),
     squats: z.number().int().min(0).max(500).optional(),
-    run_m: z.number().int().min(0).max(50000).optional(),
+    steps: z.number().int().min(0).max(50000).optional(),
   })
   .strict();
 
