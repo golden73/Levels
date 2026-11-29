@@ -8,7 +8,7 @@ interface AuthState {
   isReady: boolean;
   isLoading: boolean;
   error: string | null;
-  login: (email: string, password: string) => Promise<boolean>;
+  login: (identifier: string, password: string) => Promise<boolean>;
   register: (email: string, password: string, username: string) => Promise<boolean>;
   logout: () => Promise<void>;
   loadProfile: (userId: string) => Promise<void>;
@@ -22,10 +22,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   isLoading: false,
   error: null,
 
-  async login(email, password) {
+  async login(identifier, password) {
     set({ isLoading: true, error: null });
     try {
-      const { user } = await authApi.login(email, password);
+      const { user } = await authApi.login(identifier, password);
       if (!user) throw new Error("No user returned");
       set({ userId: user.id, isLoading: false });
       await useAuthStore.getState().loadProfile(user.id);

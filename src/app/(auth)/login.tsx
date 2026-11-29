@@ -16,11 +16,11 @@ import { colors, spacing } from "../../theme";
 
 export default function LoginScreen() {
   const { submit, isLoading, error, clearError } = useLogin();
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
 
   const handleLogin = async () => {
-    const ok = await submit({ email, password });
+    const ok = await submit({ identifier, password });
     if (ok) router.replace("/(tabs)/today");
   };
 
@@ -49,13 +49,12 @@ export default function LoginScreen() {
           {/* Form */}
           <View style={styles.form}>
             <Input
-              label="Email"
-              placeholder="hunter@levels.app"
+              label="Username or Email"
+              placeholder="hunter or hunter@levels.app"
               autoCapitalize="none"
               autoCorrect={false}
-              keyboardType="email-address"
-              value={email}
-              onChangeText={setEmail}
+              value={identifier}
+              onChangeText={setIdentifier}
               onFocus={clearError}
             />
             <Input
