@@ -57,7 +57,7 @@ type QuestTargets = {
   pushups?: number;
   situps?: number;
   squats?: number;
-  run_m?: number;
+  steps?: number;
 };
 
 type Suggestion = {
@@ -123,7 +123,7 @@ function clampSuggestion(raw: any): Suggestion | null {
     pushups: clampInt(qtRaw.pushups, 0, 500, 0),
     situps: clampInt(qtRaw.situps, 0, 500, 0),
     squats: clampInt(qtRaw.squats, 0, 500, 0),
-    run_m: clampInt(qtRaw.run_m, 0, 50000, 0),
+    steps: clampInt(qtRaw.steps, 0, 50000, 0),
   };
   const difficulty = ["easier", "same", "harder"].includes(raw.difficulty)
     ? raw.difficulty
@@ -178,7 +178,7 @@ function buildPrompts(message: string, kind: string, context: any) {
     "You are Great Sage in the LEVELS (Solo Leveling-inspired) training app. " +
     "Be concise, motivating, and practical. Analyze provided game context and help with daily tasks/progress. " +
     "Return ONLY valid JSON with this shape: " +
-    '{"reply":"string","suggestion":null|{"type":"daily_plan","title":"string","summary":"string","questTargets":{"pushups":number,"situps":number,"squats":number,"run_m":number},"difficulty":"easier"|"same"|"harder"}}. ' +
+    '{"reply":"string","suggestion":null|{"type":"daily_plan","title":"string","summary":"string","questTargets":{"pushups":number,"situps":number,"squats":number,"steps":number},"difficulty":"easier"|"same"|"harder"}}. ' +
     "If no plan change is needed, set suggestion to null. Keep reply under 1200 characters.";
   const userPrompt =
     `Kind: ${kind}\n` +

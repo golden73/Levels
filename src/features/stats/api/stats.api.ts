@@ -7,7 +7,7 @@ export interface CategoryExp {
   label: string;
   /** EXP contributed by this category. */
   exp: number;
-  /** Raw accumulated value (reps or meters or points). */
+  /** Raw accumulated value (reps, steps, or points). */
   raw: number;
   /** What one unit of raw value is worth in EXP. */
   rate: string;
@@ -18,7 +18,7 @@ export interface DailyHistoryEntry {
   pushups: number;
   situps: number;
   squats: number;
-  run_m: number;
+  steps: number;
   intelligence: number;
   work: number;
   exp: number;
@@ -37,7 +37,7 @@ function buildCategories(p: ProgressRow): CategoryExp[] {
     { key: "pushups", label: "Push-Ups", exp: p.pushups / 25, raw: p.pushups, rate: "25 reps = 1 EXP" },
     { key: "situps", label: "Sit-Ups", exp: p.situps / 25, raw: p.situps, rate: "25 reps = 1 EXP" },
     { key: "squats", label: "Squats", exp: p.squats / 25, raw: p.squats, rate: "25 reps = 1 EXP" },
-    { key: "run_m", label: "Running", exp: p.run_m / 1600, raw: p.run_m, rate: "1600 m = 1 EXP" },
+    { key: "steps", label: "Steps", exp: p.steps / 1600, raw: p.steps, rate: "1,600 steps = 1 EXP" },
     { key: "intelligence", label: "Intelligence", exp: p.intelligence * 2, raw: p.intelligence, rate: "1 pt = 2 EXP" },
     { key: "work", label: "Work", exp: p.work * 1, raw: p.work, rate: "1 pt = 1 EXP" },
   ];
@@ -48,7 +48,7 @@ function expForDay(row: Omit<DailyHistoryEntry, "exp">): number {
     row.pushups / 25 +
     row.situps / 25 +
     row.squats / 25 +
-    row.run_m / 1600 +
+    row.steps / 1600 +
     row.intelligence * 2 +
     row.work
   );
@@ -66,7 +66,7 @@ async function getHistory(days = 14): Promise<DailyHistoryEntry[]> {
 
   const { data, error } = await supabase
     .from("daily_progress")
-    .select("date, pushups, situps, squats, run_m, intelligence, work")
+    .select("date, pushups, situps, squats, steps, intelligence, work")
     .eq("user_id", session.user.id)
     .gte("date", sinceDate)
     .order("date", { ascending: true });
@@ -80,7 +80,7 @@ async function getHistory(days = 14): Promise<DailyHistoryEntry[]> {
       pushups: row.pushups as number,
       situps: row.situps as number,
       squats: row.squats as number,
-      run_m: row.run_m as number,
+      steps: row.steps as number,
       intelligence: row.intelligence as number,
       work: row.work as number,
     };
@@ -99,7 +99,7 @@ async function getHistory(days = 14): Promise<DailyHistoryEntry[]> {
         pushups: 0,
         situps: 0,
         squats: 0,
-        run_m: 0,
+        steps: 0,
         intelligence: 0,
         work: 0,
         exp: 0,

@@ -95,6 +95,13 @@ export default function TodayScreen() {
     outputRange: ["0%", "100%"],
   });
 
+  const allQuestsComplete =
+    quests.length > 0 &&
+    quests.every(
+      (quest) =>
+        quest.done && quest.value.trim() !== "" && Number(quest.value) > 0,
+    );
+
   if (isLoading) {
     return (
       <Screen>
@@ -160,7 +167,7 @@ export default function TodayScreen() {
               <Text style={styles.questLabel}>{quest.label}</Text>
               <TextInput
                 style={styles.questInput}
-                placeholder="reps"
+                placeholder={quest.key === "steps" ? "steps" : "reps"}
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
                 value={quest.value}
@@ -176,6 +183,7 @@ export default function TodayScreen() {
           title={isSaving ? "Saving..." : "COMPLETE QUEST"}
           loading={isSaving}
           onPress={() => void handleSubmit()}
+          disabled={!allQuestsComplete || isSaving}
         />
       </ScrollView>
     </Screen>

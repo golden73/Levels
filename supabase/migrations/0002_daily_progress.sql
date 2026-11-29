@@ -9,7 +9,7 @@ create table public.daily_progress (
   pushups int not null default 0,
   situps int not null default 0,
   squats int not null default 0,
-  run_m int not null default 0,
+  steps int not null default 0,
   intelligence int not null default 0,
   work int not null default 0,
   primary key (user_id, date)

@@ -13,7 +13,7 @@ import {
 export interface Quest {
   key: (typeof QUEST_KEYS)[number];
   label: string;
-  /** Reps entered by the user this session. */
+  /** Values entered by the user this session. */
   value: string;
   done: boolean;
 }
@@ -22,7 +22,7 @@ const initialQuests: Quest[] = [
   { key: "pushups", label: "Push-Ups", value: "", done: false },
   { key: "situps", label: "Sit-Ups", value: "", done: false },
   { key: "squats", label: "Squats", value: "", done: false },
-  { key: "run_m", label: "Run (meters)", value: "", done: false },
+  { key: "steps", label: "Steps", value: "", done: false },
 ];
 
 function maskFromQuests(quests: Quest[]): string {
@@ -97,7 +97,7 @@ export function useToday() {
     );
   };
 
-  /** Submits entered reps + checkbox mask, then re-fetches level data. */
+  /** Submits entered values + checkbox mask, then re-fetches level data. */
   const submitQuests = async (): Promise<boolean> => {
     setIsSaving(true);
     setError(null);
@@ -114,7 +114,7 @@ export function useToday() {
         pushups: reps.pushups,
         situps: reps.situps,
         squats: reps.squats,
-        run_m: reps.run_m,
+        steps: reps.steps,
         mask: maskFromQuests(quests),
       });
       await refresh();

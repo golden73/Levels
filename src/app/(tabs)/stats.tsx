@@ -169,7 +169,7 @@ export default function StatsScreen() {
                   {c.exp.toFixed(1)} EXP{" "}
                   <Text style={styles.muted}>
                     · {Math.round(c.raw)}
-                    {c.key === "run_m" ? " m" : ""}
+                    {c.key === "steps" ? " steps" : ""}
                   </Text>
                 </Text>
               </View>

@@ -5,7 +5,7 @@ export interface ProgressRow {
   pushups: number;
   situps: number;
   squats: number;
-  run_m: number;
+  steps: number;
   intelligence: number;
   work: number;
   quest_mask: string;
@@ -21,17 +21,17 @@ export interface LevelInfo {
 }
 
 export interface QuestSave {
-  /** Reps completed this session — added to the totals. */
+  /** Reps/steps completed this session — added to the totals. */
   pushups: number;
   situps: number;
   squats: number;
-  run_m: number;
+  steps: number;
   /** Checkbox state, e.g. "1010" (pushups + squats done today). */
   mask: string;
 }
 
-/** Mask bit order: [pushups, situps, squats, run] */
-export const QUEST_KEYS = ["pushups", "situps", "squats", "run_m"] as const;
+/** Mask bit order: [pushups, situps, squats, steps] */
+export const QUEST_KEYS = ["pushups", "situps", "squats", "steps"] as const;
 
 /** Resolves the signed-in user's id from the local session (no network call). */
 async function requireUserId(): Promise<string> {
@@ -76,7 +76,7 @@ export const levelApi = {
     };
   },
 
-  /** Adds reps to the totals, stores the updated checkbox mask, logs daily history, and awards gold. */
+  /** Adds reps/steps to the totals, stores the updated checkbox mask, logs daily history, and awards gold. */
   async saveQuests(save: QuestSave): Promise<void> {
     const userId = await requireUserId();
     const today = getLocalDateKey();
@@ -85,7 +85,7 @@ export const levelApi = {
     // (supabase-js has no SQL-increment support in the query builder)
     const { data: current, error: fetchErr } = await supabase
       .from("progress")
-      .select("pushups, situps, squats, run_m, gold")
+      .select("pushups, situps, squats, steps, gold")
       .eq("user_id", userId)
       .single();
     if (fetchErr) throw new Error(fetchErr.message);
@@ -94,7 +94,7 @@ export const levelApi = {
       save.pushups / 25 +
       save.situps / 25 +
       save.squats / 25 +
-      save.run_m / 1600;
+      save.steps / 1600;
     const goldEarned = Math.max(0, Math.floor(expDelta * 10));
 
     const { error } = await supabase
@@ -103,7 +103,7 @@ export const levelApi = {
         pushups: current.pushups + save.pushups,
         situps: current.situps + save.situps,
         squats: current.squats + save.squats,
-        run_m: current.run_m + save.run_m,
+        steps: current.steps + save.steps,
         gold: (current.gold ?? 0) + goldEarned,
         quest_mask: save.mask,
         last_reset: today,
@@ -114,7 +114,7 @@ export const levelApi = {
     // Upsert today's daily history so stats can chart progress over time.
     const { data: daily, error: dailyFetchErr } = await supabase
       .from("daily_progress")
-      .select("pushups, situps, squats, run_m, intelligence, work")
+      .select("pushups, situps, squats, steps, intelligence, work")
       .eq("user_id", userId)
       .eq("date", today)
       .maybeSingle();
@@ -127,7 +127,7 @@ export const levelApi = {
         pushups: (daily?.pushups ?? 0) + save.pushups,
         situps: (daily?.situps ?? 0) + save.situps,
         squats: (daily?.squats ?? 0) + save.squats,
-        run_m: (daily?.run_m ?? 0) + save.run_m,
+        steps: (daily?.steps ?? 0) + save.steps,
         intelligence: daily?.intelligence ?? 0,
         work: daily?.work ?? 0,
       },

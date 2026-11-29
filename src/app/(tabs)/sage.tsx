@@ -34,7 +34,7 @@ function SuggestionCard({
       {targets ? (
         <Text style={styles.suggestionTargets}>
           Targets: {targets.pushups ?? 0} push-ups · {targets.situps ?? 0} sit-ups ·{" "}
-          {targets.squats ?? 0} squats · {targets.run_m ?? 0}m run
+          {targets.squats ?? 0} squats · {targets.steps ?? 0} steps
         </Text>
       ) : null}
       {targets ? (

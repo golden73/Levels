@@ -39,7 +39,7 @@ create table public.progress (
   pushups int not null default 0,
   situps int not null default 0,
   squats int not null default 0,
-  run_m int not null default 0,          -- running distance in meters
+  steps int not null default 0,          -- steps completed
   intelligence int not null default 0,
   work int not null default 0,
   quest_mask text not null default '0000',
@@ -57,7 +57,7 @@ create policy "own progress" on public.progress
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- 4. XP / LEVEL MATH (single source of truth) ----------------
--- 25 reps = 1 EXP | 1600 m run = 1 EXP | intelligence x2 | work x1
+-- 25 reps = 1 EXP | 1,600 steps = 1 EXP | intelligence x2 | work x1
 -- Hard levels: level 1 and every 10th level require double XP.
 create or replace function public.get_level(p_user_id uuid)
 returns table (
@@ -73,7 +73,7 @@ as $$
   with stats as (
     select
       (pushups + situps + squats)::numeric / 25
-        + run_m::numeric / 1600
+        + steps::numeric / 1600
         + intelligence * 2
         + work as total_exp
     from progress where user_id = p_user_id

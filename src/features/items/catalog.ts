@@ -49,7 +49,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   {
     id: "shadow-boots",
     name: "Shadow Boots",
-    description: "Footwear that makes every run feel lighter.",
+    description: "Footwear that makes every step feel lighter.",
     cost: 75,
     icon: "🥾",
     bonus: "+5 Agility (flavor)",
