@@ -4,13 +4,18 @@ import {
   StyleSheet,
   Text,
   type PressableProps,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
 } from "react-native";
 import { colors } from "../../../theme";
 
-interface ButtonProps extends PressableProps {
+interface ButtonProps extends Omit<PressableProps, "style"> {
   title: string;
   variant?: "primary" | "ghost";
   loading?: boolean;
+  style?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<TextStyle>;
 }
 
 export function Button({
@@ -18,6 +23,8 @@ export function Button({
   variant = "primary",
   loading = false,
   disabled,
+  style,
+  textStyle,
   ...rest
 }: ButtonProps) {
   return (
@@ -27,6 +34,7 @@ export function Button({
         variant === "primary" ? styles.primary : styles.ghost,
         (disabled || loading) && styles.disabled,
         pressed && styles.pressed,
+        style,
       ]}
       disabled={disabled || loading}
       {...rest}
@@ -38,6 +46,7 @@ export function Button({
           style={[
             styles.label,
             variant === "ghost" && styles.ghostLabel,
+            textStyle,
           ]}
         >
           {title}
