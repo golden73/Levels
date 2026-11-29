@@ -4,6 +4,7 @@
  */
 export const UNLOCKS = {
   todayStreakBadge: 3,
+  todayChange: 3,
   statsHistory: 5,
   statsRankLetters: 10,
   statsRecords: 13,

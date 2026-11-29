@@ -41,6 +41,9 @@ export const colors = {
   warning: "#ffb020",
   success: "#00ffcc",
   successMuted: "rgba(0, 255, 204, 0.15)",
+
+  // Chart / data viz
+  chartTrack: "rgba(255, 255, 255, 0.03)",
 } as const;
 
 export type ThemeColors = typeof colors;
