@@ -13,7 +13,7 @@ import {
 export interface Quest {
   key: (typeof QUEST_KEYS)[number];
   label: string;
-  /** Reps entered by the user this session. */
+  /** Values entered by the user this session. */
   value: string;
   done: boolean;
   target?: number;
@@ -34,7 +34,7 @@ export const QUEST_CONFIG: Record<
   pushups: { label: "Push-Ups", unit: "reps", target: 100, max: 500 },
   situps: { label: "Sit-Ups", unit: "reps", target: 100, max: 500 },
   squats: { label: "Squats", unit: "reps", target: 100, max: 500 },
-  run_m: { label: "Run", unit: "meters", target: 10000, max: 50000 },
+  steps: { label: "Steps", unit: "steps", target: 10000, max: 50000 },
 };
 
 const initialQuests: Quest[] = QUEST_KEYS.map((key) => ({
@@ -128,7 +128,7 @@ export function useToday() {
     );
   };
 
-  /** Submits entered reps + checkbox mask, then re-fetches level data. */
+  /** Submits entered values + checkbox mask, then re-fetches level data. */
   const submitQuests = async (): Promise<QuestSubmitResult> => {
     setIsSaving(true);
     setError(null);
@@ -145,14 +145,14 @@ export function useToday() {
         reps.pushups / 25 +
         reps.situps / 25 +
         reps.squats / 25 +
-        reps.run_m / 1600;
+        reps.steps / 1600;
       const goldGained = Math.max(0, Math.floor(expGained * 10));
 
       await levelApi.saveQuests({
         pushups: reps.pushups,
         situps: reps.situps,
         squats: reps.squats,
-        run_m: reps.run_m,
+        steps: reps.steps,
         mask: maskFromQuests(quests),
       });
       await refresh();

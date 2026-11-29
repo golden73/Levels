@@ -28,7 +28,7 @@ const QUEST_META: Record<string, { unit: string; target?: number; max: number; i
   pushups: { unit: "reps", target: 100, max: 500, inputLabel: "Push-ups count" },
   situps: { unit: "reps", target: 100, max: 500, inputLabel: "Sit-ups count" },
   squats: { unit: "reps", target: 100, max: 500, inputLabel: "Squats count" },
-  run_m: { unit: "meters", target: 10000, max: 50000, inputLabel: "Run meters count" },
+  steps: { unit: "steps", target: 10000, max: 50000, inputLabel: "Steps count" },
 };
 
 function formatCountdown(ms: number): string {
@@ -140,9 +140,12 @@ export default function TodayScreen() {
     outputRange: ["0%", "100%"],
   });
 
-  const doneCount = quests.filter((q) => q.done).length;
+  const completeCount = quests.filter(
+    (quest) =>
+      quest.done && quest.value.trim() !== "" && Number(quest.value) > 0,
+  ).length;
   const totalCount = quests.length;
-  const allDone = totalCount > 0 && doneCount === totalCount;
+  const allQuestsComplete = totalCount > 0 && completeCount === totalCount;
   const urgent = countdownMs < 2 * 60 * 60 * 1000;
 
   if (isLoading) {
@@ -212,7 +215,7 @@ export default function TodayScreen() {
               Daily Quest
             </Text>
             <Text style={styles.questProgress}>
-              {doneCount} of {totalCount} done
+              {completeCount} of {totalCount} done
             </Text>
           </View>
 
@@ -284,7 +287,7 @@ export default function TodayScreen() {
             title={isSaving ? "Saving..." : "COMPLETE QUEST"}
             loading={isSaving}
             onPress={() => void handleSubmit()}
-            disabled={!allDone || isSaving}
+            disabled={!allQuestsComplete || isSaving}
             style={styles.submitBtn}
           />
         </ScrollView>
