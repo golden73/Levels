@@ -11,6 +11,8 @@ import { Text } from "../../shared/components/ui/Text";
 import { Button } from "../../shared/components/ui/Button";
 import { Input } from "../../shared/components/ui/Input";
 import { Screen } from "../../shared/components/layout/Screen";
+import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
+import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useAuthStore } from "../../features/auth";
 import { registerSchema, type RegisterInput } from "../../features/auth/schemas";
 import { colors, spacing } from "../../theme";
@@ -19,6 +21,7 @@ export default function RegisterScreen() {
   const register = useAuthStore((s) => s.register);
   const storeError = useAuthStore((s) => s.error);
   const isLoading = useAuthStore((s) => s.isLoading);
+  const { isOnline } = useIsOnline();
 
   const [form, setForm] = useState<RegisterInput>({
     username: "",
@@ -58,6 +61,10 @@ export default function RegisterScreen() {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
+          {isOnline === false ? (
+            <OfflineBanner message="Offline — connect to the internet to create an account." />
+          ) : null}
+
           <View style={styles.header}>
             <Text style={styles.title}>AWAKEN</Text>
             <Text style={styles.divider}>━━━━━━━━</Text>
@@ -108,7 +115,7 @@ export default function RegisterScreen() {
             <Button
               title={isLoading ? "AWAKENING..." : "SIGN UP"}
               loading={isLoading}
-              disabled={isLoading}
+              disabled={isLoading || isOnline !== true}
               onPress={() => void handleRegister()}
             />
 

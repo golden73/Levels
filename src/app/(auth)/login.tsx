@@ -11,11 +11,14 @@ import { Text } from "../../shared/components/ui/Text";
 import { Button } from "../../shared/components/ui/Button";
 import { Input } from "../../shared/components/ui/Input";
 import { Screen } from "../../shared/components/layout/Screen";
+import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
+import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useLogin } from "../../features/auth/hooks/useLogin";
 import { colors, spacing } from "../../theme";
 
 export default function LoginScreen() {
   const { submit, isLoading, error, clearError } = useLogin();
+  const { isOnline } = useIsOnline();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
 
@@ -34,6 +37,10 @@ export default function LoginScreen() {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
+          {isOnline === false ? (
+            <OfflineBanner message="Offline — connect to the internet to sign in." />
+          ) : null}
+
           {/* "System" branding */}
           <View style={styles.header}>
             <Text style={styles.title}>SYSTEM</Text>
@@ -75,7 +82,7 @@ export default function LoginScreen() {
             <Button
               title={isLoading ? "CONNECTING..." : "LOGIN"}
               loading={isLoading}
-              disabled={isLoading}
+              disabled={isLoading || isOnline !== true}
               onPress={() => void handleLogin()}
             />
 

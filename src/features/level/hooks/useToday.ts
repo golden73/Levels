@@ -3,12 +3,28 @@ import {
   clearPendingQuestTargets,
   loadPendingQuestTargets,
 } from "../../ai/storage";
+import { useAuthStore } from "../../auth/store/auth.store";
+import { getLocalDateKey } from "../../../shared/utils/date";
+import { useIsOnline } from "../../../shared/hooks/useIsOnline";
+import { isOnlineNow, OFFLINE_MESSAGE } from "../../../shared/utils/network";
+import {
+  offlineKey,
+  readOfflineCache,
+  writeOfflineCache,
+} from "../../../shared/utils/offlineCache";
 import {
   levelApi,
   QUEST_KEYS,
   type LevelInfo,
   type ProgressRow,
 } from "../api/level.api";
+
+interface TodayCache {
+  progress: ProgressRow;
+  level: LevelInfo;
+  username: string;
+  cachedDate: string;
+}
 
 export interface Quest {
   key: (typeof QUEST_KEYS)[number];
@@ -25,6 +41,7 @@ export interface QuestSubmitResult {
   ok: boolean;
   expGained: number;
   goldGained: number;
+  offline?: boolean;
 }
 
 export const QUEST_CONFIG: Record<
@@ -60,7 +77,28 @@ function questsFromProgress(progress: ProgressRow): Quest[] {
   return initialQuests.map((q) => ({ ...q, done: done.has(q.key) }));
 }
 
+function isTodayCache(value: unknown): value is TodayCache {
+  const v = value as Partial<TodayCache> | null;
+  const progress = v?.progress as Partial<ProgressRow> | undefined;
+  const level = v?.level as Partial<LevelInfo> | undefined;
+  return (
+    !!v &&
+    !!progress &&
+    !!level &&
+    typeof v.cachedDate === "string" &&
+    typeof v.username === "string" &&
+    typeof progress.quest_mask === "string" &&
+    QUEST_KEYS.every((key) => typeof progress[key] === "number") &&
+    typeof level.level === "number" &&
+    typeof level.exp_within_level === "number" &&
+    typeof level.exp_needed_to_clear_level === "number" &&
+    typeof level.xp_percent === "number"
+  );
+}
+
 export function useToday() {
+  const userId = useAuthStore((s) => s.userId);
+  const { isOnline } = useIsOnline();
   const [quests, setQuests] = useState<Quest[]>(initialQuests);
   const [progress, setProgress] = useState<ProgressRow | null>(null);
   const [level, setLevel] = useState<LevelInfo>({
@@ -72,6 +110,7 @@ export function useToday() {
   const [username, setUsername] = useState("Player");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isCached, setIsCached] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const applyPendingTargets = useCallback(async () => {
@@ -87,20 +126,54 @@ export function useToday() {
     await clearPendingQuestTargets();
   }, []);
 
-  const refresh = useCallback(async () => {
-    try {
-      const data = await levelApi.getToday();
+  const applyTodayData = useCallback(
+    (data: Omit<TodayCache, "cachedDate">) => {
       setProgress(data.progress);
       setLevel(data.level);
       setUsername(data.username);
       setQuests(questsFromProgress(data.progress));
-      await applyPendingTargets();
+    },
+    [],
+  );
+
+  const refresh = useCallback(async () => {
+    const key = offlineKey("today", userId);
+    try {
+      const data = await levelApi.getToday();
+      setIsCached(false);
+      setError(null);
+      applyTodayData(data);
+      await writeOfflineCache(key, { ...data, cachedDate: getLocalDateKey() });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load");
-    } finally {
-      setIsLoading(false);
+      const cached = await readOfflineCache(key, isTodayCache);
+      if (cached) {
+        const today = getLocalDateKey();
+        const progress =
+          cached.cachedDate === today
+            ? cached.progress
+            : {
+                ...cached.progress,
+                quest_mask: "0000",
+                last_reset: today,
+              };
+        applyTodayData({ ...cached, progress });
+        setIsCached(true);
+        setError(null);
+      } else {
+        setIsCached(false);
+        const online = await isOnlineNow();
+        setError(
+          online
+            ? e instanceof Error
+              ? e.message
+              : "Failed to load"
+            : "You're offline and no saved quest data is available yet.",
+        );
+      }
     }
-  }, [applyPendingTargets]);
+    await applyPendingTargets();
+    setIsLoading(false);
+  }, [applyPendingTargets, applyTodayData, userId]);
 
   useEffect(() => {
     // Mount-time data fetch; setStates happen after await, not synchronously.
@@ -130,6 +203,11 @@ export function useToday() {
 
   /** Submits entered values + checkbox mask, then re-fetches level data. */
   const submitQuests = async (): Promise<QuestSubmitResult> => {
+    if (isOnline === false || !(await isOnlineNow())) {
+      setError(OFFLINE_MESSAGE);
+      return { ok: false, expGained: 0, goldGained: 0, offline: true };
+    }
+
     setIsSaving(true);
     setError(null);
     try {
@@ -158,8 +236,15 @@ export function useToday() {
       await refresh();
       return { ok: true, expGained, goldGained };
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Save failed");
-      return { ok: false, expGained: 0, goldGained: 0 };
+      const offline = !(await isOnlineNow());
+      setError(
+        offline
+          ? OFFLINE_MESSAGE
+          : e instanceof Error
+            ? e.message
+            : "Save failed",
+      );
+      return { ok: false, expGained: 0, goldGained: 0, offline };
     } finally {
       setIsSaving(false);
     }
@@ -175,6 +260,8 @@ export function useToday() {
     username,
     isLoading,
     isSaving,
+    isCached,
+    isOnline,
     error,
     refresh,
     applyPendingTargets,

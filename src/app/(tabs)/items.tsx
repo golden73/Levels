@@ -10,6 +10,8 @@ import { useFocusEffect } from "expo-router";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Button } from "../../shared/components/ui/Button";
 import { Text } from "../../shared/components/ui/Text";
+import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
+import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useItems } from "../../features/items/hooks/useItems";
 import type { ShopItem } from "../../features/items/catalog";
 import { colors, spacing, typography } from "../../theme";
@@ -25,8 +27,18 @@ function formatLegacyName(id: string): string {
 type ItemFilter = "all" | "owned" | "unowned";
 
 export default function ItemsScreen() {
-  const { data, isLoading, isBusy, error, refresh, buyItem, equipItem, consumeItem } =
-    useItems();
+  const {
+    data,
+    isLoading,
+    isBusy,
+    isCached,
+    error,
+    refresh,
+    buyItem,
+    equipItem,
+    consumeItem,
+  } = useItems();
+  const { isOnline } = useIsOnline();
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<ItemFilter>("all");
 
@@ -109,6 +121,16 @@ export default function ItemsScreen() {
           />
         }
       >
+        {isOnline === false ? (
+          <OfflineBanner
+            message={
+              isCached
+                ? "Offline — showing saved items. Connect to sync updates."
+                : "Offline — connect to load your items."
+            }
+          />
+        ) : null}
+
         <Text variant="heading" style={styles.title}>
           Items
         </Text>
@@ -124,6 +146,7 @@ export default function ItemsScreen() {
               title="Unequip Item"
               loading={isBusy}
               onPress={() => void equipItem(null)}
+              disabled={isBusy || isOnline !== true}
               style={styles.unequipBtn}
             />
           ) : null}
@@ -198,7 +221,7 @@ export default function ItemsScreen() {
                     title={canBuy ? "Buy" : "Need Gold"}
                     loading={isBusy}
                     onPress={() => void buyItem(item.id)}
-                    disabled={!canBuy || isBusy}
+                    disabled={!canBuy || isBusy || isOnline !== true}
                     style={styles.actionBtn}
                   />
                 ) : isConsumable ? (
@@ -206,7 +229,7 @@ export default function ItemsScreen() {
                     title="Use"
                     loading={isBusy}
                     onPress={() => void consumeItem(item.id)}
-                    disabled={isBusy}
+                    disabled={isBusy || isOnline !== true}
                     style={styles.actionBtn}
                   />
                 ) : (
@@ -214,7 +237,7 @@ export default function ItemsScreen() {
                     title={isEquipped ? "Equipped" : "Equip"}
                     loading={isBusy}
                     onPress={() => void equipItem(item.id)}
-                    disabled={isEquipped || isBusy}
+                    disabled={isEquipped || isBusy || isOnline !== true}
                     style={styles.actionBtn}
                   />
                 )}
@@ -249,7 +272,7 @@ export default function ItemsScreen() {
                       title={isEquipped ? "Equipped" : "Equip"}
                       loading={isBusy}
                       onPress={() => void equipItem(item.id)}
-                      disabled={isEquipped || isBusy}
+                      disabled={isEquipped || isBusy || isOnline !== true}
                       style={styles.actionBtn}
                     />
                   </View>

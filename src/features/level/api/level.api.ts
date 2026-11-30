@@ -1,5 +1,6 @@
 import { supabase } from "../../../services/api/supabase";
 import { getLocalDateKey } from "../../../shared/utils/date";
+import { assertOnline } from "../../../shared/utils/network";
 
 export interface ProgressRow {
   pushups: number;
@@ -78,6 +79,7 @@ export const levelApi = {
 
   /** Adds reps/steps to the totals, stores the updated checkbox mask, logs daily history, and awards gold. */
   async saveQuests(save: QuestSave): Promise<void> {
+    await assertOnline();
     const userId = await requireUserId();
     const today = getLocalDateKey();
 

@@ -17,7 +17,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         useAuthStore.setState({ userId: session.user.id, isReady: true });
         await setUserId(session.user.id);
       } else {
-        useAuthStore.setState({ userId: null, username: null, isReady: true });
+        useAuthStore.setState({
+          userId: null,
+          username: null,
+          isProfileCached: false,
+          isReady: true,
+        });
       }
     };
 

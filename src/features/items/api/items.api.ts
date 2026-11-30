@@ -1,5 +1,6 @@
 import { supabase } from "../../../services/api/supabase";
 import { getLocalDateKey } from "../../../shared/utils/date";
+import { assertOnline } from "../../../shared/utils/network";
 import { SHOP_ITEMS, type ShopItem } from "../catalog";
 
 export interface ItemsState {
@@ -47,6 +48,7 @@ export const itemsApi = {
   },
 
   async buyItem(itemId: string): Promise<void> {
+    await assertOnline();
     const userId = await requireUserId();
     const item = SHOP_ITEMS.find((i) => i.id === itemId);
     if (!item) throw new Error("Unknown item");
@@ -84,6 +86,7 @@ export const itemsApi = {
   },
 
   async equipItem(itemId: string | null): Promise<void> {
+    await assertOnline();
     const userId = await requireUserId();
 
     const { error: clearErr } = await supabase
@@ -103,6 +106,7 @@ export const itemsApi = {
   },
 
   async useItem(itemId: string): Promise<void> {
+    await assertOnline();
     const userId = await requireUserId();
     const item = SHOP_ITEMS.find((i) => i.id === itemId);
     if (!item || !item.consumable) throw new Error("Item cannot be used");
