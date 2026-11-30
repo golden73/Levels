@@ -1,9 +1,24 @@
 import { create } from "zustand";
+import {
+  offlineKey,
+  readOfflineCache,
+  writeOfflineCache,
+} from "../../../shared/utils/offlineCache";
 import { authApi } from "../api/auth.api";
+
+interface CachedProfile {
+  username: string;
+}
+
+function isCachedProfile(value: unknown): value is CachedProfile {
+  const v = value as Partial<CachedProfile> | null;
+  return !!v && typeof v.username === "string";
+}
 
 interface AuthState {
   userId: string | null;
   username: string | null;
+  isProfileCached: boolean;
   /** False until the stored session has been checked once. */
   isReady: boolean;
   isLoading: boolean;
@@ -18,6 +33,7 @@ interface AuthState {
 export const useAuthStore = create<AuthState>((set) => ({
   userId: null,
   username: null,
+  isProfileCached: false,
   isReady: false,
   isLoading: false,
   error: null,
@@ -58,15 +74,21 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   async logout() {
     await authApi.logout();
-    set({ userId: null, username: null, error: null });
+    set({ userId: null, username: null, isProfileCached: false, error: null });
   },
 
   async loadProfile(userId) {
+    const key = offlineKey("profile", userId);
     try {
       const profile = await authApi.getProfile(userId);
-      set({ username: profile.username });
+      set({ username: profile.username, isProfileCached: false });
+      await writeOfflineCache(key, { username: profile.username });
     } catch {
-      set({ username: "Player" });
+      const cached = await readOfflineCache(key, isCachedProfile);
+      set({
+        username: cached?.username ?? "Player",
+        isProfileCached: !!cached,
+      });
     }
   },
 

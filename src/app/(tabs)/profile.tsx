@@ -3,6 +3,8 @@ import { Alert, StyleSheet, Switch, View } from "react-native";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Button } from "../../shared/components/ui/Button";
 import { Text } from "../../shared/components/ui/Text";
+import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
+import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useAuthStore } from "../../features/auth";
 import {
   getDailyQuestReminderEnabled,
@@ -12,7 +14,9 @@ import { colors, spacing, typography } from "../../theme";
 
 export default function ProfileScreen() {
   const username = useAuthStore((s) => s.username);
+  const isProfileCached = useAuthStore((s) => s.isProfileCached);
   const logout = useAuthStore((s) => s.logout);
+  const { isOnline } = useIsOnline();
   const [remindersEnabled, setRemindersEnabled] = useState(false);
   const [loadingReminder, setLoadingReminder] = useState(true);
 
@@ -44,6 +48,16 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
+      {isOnline === false ? (
+        <OfflineBanner
+          message={
+            isProfileCached
+              ? "Offline — showing your saved hunter name. Quest updates need a connection."
+              : "Offline — profile and reminder settings stay on this device."
+          }
+        />
+      ) : null}
+
       <Text variant="heading" style={styles.title}>
         Profile
       </Text>

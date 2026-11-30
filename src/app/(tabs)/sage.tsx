@@ -12,6 +12,8 @@ import { useRouter } from "expo-router";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Button } from "../../shared/components/ui/Button";
 import { Text } from "../../shared/components/ui/Text";
+import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
+import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useSage } from "../../features/ai/hooks/useSage";
 import type { SageSuggestion } from "../../features/ai/schemas";
 import { colors, spacing, typography } from "../../theme";
@@ -61,6 +63,7 @@ export default function SageScreen() {
     sendMessage,
     applySuggestion,
   } = useSage();
+  const { isOnline } = useIsOnline();
   const [input, setInput] = useState("");
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const scrollRef = useRef<any>(null);
@@ -98,6 +101,16 @@ export default function SageScreen() {
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
         >
+          {isOnline === false ? (
+            <OfflineBanner
+              message={
+                insight
+                  ? "Offline — saved insight available. Live Sage replies need a connection."
+                  : "Offline — connect to use Great Sage."
+              }
+            />
+          ) : null}
+
           <Text variant="heading" style={styles.title}>
             Great Sage
           </Text>
@@ -167,6 +180,7 @@ export default function SageScreen() {
                     chip.toLowerCase().includes("suggest") ? "task_suggestion" : "chat",
                   )
                 }
+                disabled={isOnline !== true}
               >
                 <Text style={styles.chipText}>{chip}</Text>
               </Pressable>
@@ -182,12 +196,15 @@ export default function SageScreen() {
             placeholder="Ask Great Sage..."
             placeholderTextColor={colors.textMuted}
             multiline
-            editable={!isLoading}
+            editable={!isLoading && isOnline === true}
           />
           <Pressable
-            style={[styles.sendBtn, (!input.trim() || isLoading) && styles.sendBtnDisabled]}
+            style={[
+              styles.sendBtn,
+              (!input.trim() || isLoading || isOnline !== true) && styles.sendBtnDisabled,
+            ]}
             onPress={() => void onSend()}
-            disabled={!input.trim() || isLoading}
+            disabled={!input.trim() || isLoading || isOnline !== true}
           >
             <Text style={styles.sendText}>Send</Text>
           </Pressable>

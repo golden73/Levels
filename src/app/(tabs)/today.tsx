@@ -16,6 +16,7 @@ import { Screen } from "../../shared/components/layout/Screen";
 import { Text } from "../../shared/components/ui/Text";
 import { Button } from "../../shared/components/ui/Button";
 import { SystemAnnouncement } from "../../shared/components/system/SystemAnnouncement";
+import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
 import { useToday, type Quest } from "../../features/level/hooks/useToday";
 import { colors, fonts, spacing, typography } from "../../theme";
 import { getLocalDateKey, msUntilNextLocalMidnight } from "../../shared/utils/date";
@@ -58,6 +59,8 @@ export default function TodayScreen() {
     level,
     isLoading,
     isSaving,
+    isCached,
+    isOnline,
     error,
     refresh,
     applyPendingTargets,
@@ -181,6 +184,16 @@ export default function TodayScreen() {
             />
           }
         >
+          {isOnline === false ? (
+            <OfflineBanner
+              message={
+                isCached
+                  ? "Offline — showing saved quest data. Connect to sync updates."
+                  : "Offline — connect to load your quests."
+              }
+            />
+          ) : null}
+
           {showNotification ? (
             <View style={styles.notificationStrip}>
               <Ionicons name="notifications-outline" size={16} color={colors.systemBlue} />
@@ -287,7 +300,7 @@ export default function TodayScreen() {
             title={isSaving ? "Saving..." : "COMPLETE QUEST"}
             loading={isSaving}
             onPress={() => void handleSubmit()}
-            disabled={!allQuestsComplete || isSaving}
+            disabled={!allQuestsComplete || isSaving || isOnline !== true}
             style={styles.submitBtn}
           />
         </ScrollView>

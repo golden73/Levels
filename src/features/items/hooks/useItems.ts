@@ -1,22 +1,63 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAuthStore } from "../../auth/store/auth.store";
+import {
+  offlineKey,
+  readOfflineCache,
+  writeOfflineCache,
+} from "../../../shared/utils/offlineCache";
+import { isOnlineNow } from "../../../shared/utils/network";
 import { itemsApi, type ItemsState } from "../api/items.api";
 
+function isItemsState(value: unknown): value is ItemsState {
+  const v = value as Partial<ItemsState> | null;
+  return (
+    !!v &&
+    typeof v.gold === "number" &&
+    Array.isArray(v.ownedItemIds) &&
+    v.ownedItemIds.every((id) => typeof id === "string") &&
+    (v.equippedItemId === null || typeof v.equippedItemId === "string") &&
+    Array.isArray(v.catalog)
+  );
+}
+
 export function useItems() {
+  const userId = useAuthStore((s) => s.userId);
   const [data, setData] = useState<ItemsState | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
+  const [isCached, setIsCached] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    const key = offlineKey("items", userId);
     try {
+      const next = await itemsApi.getItemsState();
+      setData(next);
+      setIsCached(false);
       setError(null);
-      setData(await itemsApi.getItemsState());
+      await writeOfflineCache(key, next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load items");
+      const cached = await readOfflineCache(key, isItemsState);
+      if (cached) {
+        setData(cached);
+        setIsCached(true);
+        setError(null);
+      } else {
+        setData(null);
+        setIsCached(false);
+        const online = await isOnlineNow();
+        setError(
+          online
+            ? e instanceof Error
+              ? e.message
+              : "Failed to load items"
+            : "You're offline and no saved items are available yet.",
+        );
+      }
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     // Mount-time fetch; setStates happen after await, not synchronously.
@@ -72,5 +113,15 @@ export function useItems() {
     [refresh],
   );
 
-  return { data, isLoading, isBusy, error, refresh, buyItem, equipItem, consumeItem };
+  return {
+    data,
+    isLoading,
+    isBusy,
+    isCached,
+    error,
+    refresh,
+    buyItem,
+    equipItem,
+    consumeItem,
+  };
 }

@@ -12,6 +12,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Text } from "../../shared/components/ui/Text";
 import { SystemWindow } from "../../shared/components/system/SystemWindow";
+import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
+import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useStats } from "../../features/stats/hooks/useStats";
 import { isUnlocked, UNLOCKS } from "../../features/level/unlocks";
 import { storage } from "../../services/storage/storage";
@@ -118,7 +120,8 @@ function LockedTeaser({ level }: { level: number }) {
 }
 
 export default function StatsScreen() {
-  const { data, isLoading, error, refresh } = useStats();
+  const { data, isLoading, isCached, error, refresh } = useStats();
+  const { isOnline } = useIsOnline();
   const [gauge] = useState(() => new Animated.Value(0));
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDayDate, setSelectedDayDate] = useState<string | null>(null);
@@ -219,6 +222,9 @@ export default function StatsScreen() {
   if (isLoading && !data) {
     return (
       <Screen>
+        {isOnline === false ? (
+          <OfflineBanner message="Offline — connect to load your stats." />
+        ) : null}
         <Text style={styles.center}>Reading the System archive...</Text>
       </Screen>
     );
@@ -226,6 +232,9 @@ export default function StatsScreen() {
   if (error && !data) {
     return (
       <Screen>
+        {isOnline === false ? (
+          <OfflineBanner message="Offline — connect to load your stats." />
+        ) : null}
         <Text style={[styles.center, styles.error]}>{error ?? "No data"}</Text>
       </Screen>
     );
@@ -233,6 +242,9 @@ export default function StatsScreen() {
   if (!data) {
     return (
       <Screen>
+        {isOnline === false ? (
+          <OfflineBanner message="Offline — connect to load your stats." />
+        ) : null}
         <Text style={styles.center}>Reading the System archive...</Text>
       </Screen>
     );
@@ -243,6 +255,15 @@ export default function StatsScreen() {
 
   return (
     <Screen>
+      {isOnline === false ? (
+        <OfflineBanner
+          message={
+            isCached
+              ? "Offline — showing saved stats. Connect to sync updates."
+              : "Offline — connect to load your stats."
+          }
+        />
+      ) : null}
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={
