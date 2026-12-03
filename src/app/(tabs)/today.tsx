@@ -29,6 +29,7 @@ import { storage } from "../../services/storage/storage";
 
 const PENALTIES_ENABLED = false;
 const NOTIFICATION_SEEN_KEY = "today.notificationSeenDate";
+const NOTIFICATION_VISIBLE_MS = 6000;
 
 function formatCountdown(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -136,6 +137,7 @@ export default function TodayScreen() {
     }, [refresh]),
   );
 
+  // Show the daily strip at most once per local day, then hide it again.
   useEffect(() => {
     void (async () => {
       const today = getLocalDateKey();
@@ -147,6 +149,15 @@ export default function TodayScreen() {
     })();
   }, []);
 
+  useEffect(() => {
+    if (!showNotification || isLoading) return;
+    const id = setTimeout(
+      () => setShowNotification(false),
+      NOTIFICATION_VISIBLE_MS,
+    );
+    return () => clearTimeout(id);
+  }, [isLoading, showNotification]);
+
   const width = xpAnim.interpolate({
     inputRange: [0, 100],
     outputRange: ["0%", "100%"],
@@ -155,7 +166,8 @@ export default function TodayScreen() {
   const completeCount = quests.filter((quest) => quest.done).length;
   const totalCount = quests.length;
   const allQuestsComplete = totalCount > 0 && completeCount === totalCount;
-  const urgent = countdownMs < 2 * 60 * 60 * 1000;
+  // No urgency once the day is already locked (completed or skipped).
+  const urgent = dailyStatus === "none" && countdownMs < 2 * 60 * 60 * 1000;
 
   if (isLoading) {
     return (
@@ -205,12 +217,18 @@ export default function TodayScreen() {
           ) : null}
 
           {showNotification ? (
-            <View style={styles.notificationStrip}>
+            <Pressable
+              style={styles.notificationStrip}
+              onPress={() => setShowNotification(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss daily quest notification"
+            >
               <Ionicons name="notifications-outline" size={16} color={colors.systemBlue} />
               <Text style={styles.notificationText} numberOfLines={1}>
                 Daily quest: Strength training has arrived.
               </Text>
-            </View>
+              <Ionicons name="close" size={16} color={colors.textMuted} />
+            </Pressable>
           ) : null}
 
           <View style={styles.statusCard}>
