@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -28,6 +28,7 @@ export default function ProfileScreen() {
   const { isOnline } = useIsOnline();
   const [remindersEnabled, setRemindersEnabled] = useState(false);
   const [loadingReminder, setLoadingReminder] = useState(true);
+  const reminderRequestRef = useRef(0);
 
   useEffect(() => {
     void (async () => {
@@ -40,9 +41,14 @@ export default function ProfileScreen() {
   }, []);
 
   const toggleReminders = async (value: boolean) => {
-    setLoadingReminder(true);
+    // Move the switch immediately; reconcile once the save finishes so the
+    // thumb does not snap back and animate a second time.
+    setRemindersEnabled(value);
+    const request = ++reminderRequestRef.current;
+
     try {
       const enabled = await setDailyQuestReminderEnabled(value);
+      if (request !== reminderRequestRef.current) return;
       setRemindersEnabled(enabled);
       if (value && !enabled) {
         Alert.alert(
@@ -50,8 +56,10 @@ export default function ProfileScreen() {
           "Enable notifications in system settings to receive daily quest reminders.",
         );
       }
-    } finally {
-      setLoadingReminder(false);
+    } catch {
+      if (request !== reminderRequestRef.current) return;
+      setRemindersEnabled(!value);
+      Alert.alert("Couldn't update reminder", "Please try again.");
     }
   };
 
