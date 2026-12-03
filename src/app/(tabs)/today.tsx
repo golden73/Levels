@@ -6,7 +6,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -43,8 +42,7 @@ function getQuestMeta(key: QuestKey, targets: QuestTargets) {
   return {
     unit: config.unit,
     target: targets[key],
-    max: config.max,
-    inputLabel: `${config.label} count`,
+    displayLabel: `${config.label} count`,
   };
 }
 
@@ -53,7 +51,6 @@ export default function TodayScreen() {
     quests,
     targets,
     toggleQuest,
-    setQuestValue,
     submitQuests,
     level,
     isLoading,
@@ -267,22 +264,15 @@ export default function TodayScreen() {
                   </View>
 
                   <View style={styles.fraction}>
-                    {quest.done ? (
-                      <Text style={styles.numerator}>{String(meta.target)}</Text>
-                    ) : (
-                      <TextInput
-                        style={styles.numeratorInput}
-                        value={quest.value}
-                        onChangeText={(v) => setQuestValue(quest.key, v)}
-                        keyboardType="number-pad"
-                        inputMode="numeric"
-                        placeholder="0"
-                        placeholderTextColor={colors.textMuted}
-                        accessibilityLabel={meta.inputLabel}
-                        accessibilityHint={`Target ${meta.target} ${meta.unit}`}
-                        maxLength={String(meta.max).length}
-                      />
-                    )}
+                    <Text
+                      style={styles.numerator}
+                      accessibilityLabel={`${meta.displayLabel}: ${
+                        quest.done ? meta.target : 0
+                      }`}
+                      accessibilityHint={`Target ${meta.target} ${meta.unit}`}
+                    >
+                      {quest.done ? String(meta.target) : "0"}
+                    </Text>
                     <Text style={styles.fractionSlash}>/</Text>
                     <Text style={styles.denominator}>{String(meta.target)}</Text>
                   </View>
@@ -432,17 +422,11 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     gap: 4,
   },
-  numeratorInput: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: colors.surface,
-    borderRadius: 6,
+  numerator: {
+    minWidth: 24,
     color: colors.text,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
     textAlign: "right",
   },
-  numerator: { flex: 1, color: colors.text, textAlign: "right" },
   fractionSlash: { color: colors.textMuted },
   denominator: { color: colors.textMuted },
   unitLabel: {

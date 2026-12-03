@@ -19,7 +19,6 @@ import {
   type ProgressRow,
 } from "../api/level.api";
 import {
-  effectiveQuestValue,
   QUEST_CONFIG,
   type QuestKey,
 } from "../questTargets";
@@ -38,7 +37,7 @@ interface TodayCache {
 export interface Quest {
   key: QuestKey;
   label: string;
-  /** Numerator typed by the user. "" means untouched. */
+  /** Pre-filled by Sage suggestions; not user-editable. */
   value: string;
   done: boolean;
 }
@@ -181,21 +180,7 @@ export function useToday() {
     );
   };
 
-  const setQuestValue = (key: QuestKey, value: string) => {
-    const digitsOnly = value.replace(/[^0-9]/g, "");
-    setQuests((prev) =>
-      prev.map((q) => {
-        if (q.key !== key) return q;
-        if (digitsOnly === "") return { ...q, value: "" };
-        const n = parseInt(digitsOnly, 10);
-        const max = QUEST_CONFIG[q.key].max;
-        const clamped = Math.min(Number.isFinite(n) ? n : 0, max);
-        return { ...q, value: String(clamped) };
-      }),
-    );
-  };
-
-  /** Submits entered values + checkbox mask, then re-fetches level data. */
+  /** Submits target values for ticked quests + checkbox mask, then re-fetches level data. */
   const submitQuests = async (): Promise<QuestSubmitResult> => {
     if (isOnline === false || !(await isOnlineNow())) {
       setError(OFFLINE_MESSAGE);
@@ -205,12 +190,12 @@ export function useToday() {
     setIsSaving(true);
     setError(null);
     try {
+      // Ticked quests count the full target; unticked quests count 0.
       const reps = Object.fromEntries(
-        QUEST_KEYS.map((key) => {
-          const quest = quests.find((q) => q.key === key);
-          const value = quest ? effectiveQuestValue(quest, targets[key]) : 0;
-          return [key, value];
-        }),
+        QUEST_KEYS.map((key) => [
+          key,
+          quests.find((q) => q.key === key)?.done ? targets[key] : 0,
+        ]),
       ) as Record<QuestKey, number>;
 
       const expGained =
@@ -248,7 +233,6 @@ export function useToday() {
     quests,
     targets,
     toggleQuest,
-    setQuestValue,
     submitQuests,
     progress,
     level,
