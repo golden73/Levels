@@ -113,6 +113,10 @@ export default function ItemsScreen() {
     <Screen>
       <ScrollView
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
+        bounces={false}
+        alwaysBounceVertical={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

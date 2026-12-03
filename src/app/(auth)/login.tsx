@@ -36,6 +36,10 @@ export default function LoginScreen() {
         <ScrollView
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          overScrollMode="never"
+          bounces={false}
+          alwaysBounceVertical={false}
         >
           {isOnline === false ? (
             <OfflineBanner message="Offline — connect to the internet to sign in." />
