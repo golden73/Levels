@@ -172,6 +172,10 @@ export default function TodayScreen() {
         <ScrollView
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          overScrollMode="never"
+          bounces={false}
+          alwaysBounceVertical={false}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

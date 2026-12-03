@@ -266,6 +266,10 @@ export default function StatsScreen() {
       ) : null}
       <ScrollView
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        overScrollMode="never"
+        bounces={false}
+        alwaysBounceVertical={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
