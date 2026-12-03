@@ -1,4 +1,5 @@
 export { useToday } from "./hooks/useToday";
+export type { DailyStatus } from "./daily";
 export {
   DEFAULT_QUEST_TARGETS,
   clampQuestTarget,

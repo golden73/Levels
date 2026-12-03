@@ -15,74 +15,32 @@ export interface ShopItem {
   bonus: string;
   type: ShopItemType;
   consumable?: boolean;
-  effect?: "skip_daily";
+  effect?: "skip_daily" | "instant_clear";
 }
 
 export const SHOP_ITEMS: ShopItem[] = [
   {
-    id: "energy-boost",
-    name: "Energy Boost",
-    description: "A surge of focus to power through your next quests.",
-    cost: 30,
-    icon: "⚡",
-    bonus: "Boost: motivation surge (flavor)",
-    type: "boost",
-  },
-  {
-    id: "exp-charm",
-    name: "EXP Charm",
-    description: "A charm said to attract greater growth.",
-    cost: 60,
-    icon: "✨",
-    bonus: "Boost: training focus (flavor)",
-    type: "boost",
-  },
-  {
-    id: "leather-armor",
-    name: "Leather Armor",
-    description: "Light armor that keeps you moving.",
-    cost: 50,
-    icon: "🛡️",
-    bonus: "+3 Endurance (flavor)",
-    type: "armor",
-  },
-  {
-    id: "shadow-boots",
-    name: "Shadow Boots",
-    description: "Footwear that makes every step feel lighter.",
-    cost: 75,
-    icon: "🥾",
-    bonus: "+5 Agility (flavor)",
-    type: "cosmetic",
-  },
-  {
-    id: "mana-ring",
-    name: "Mana Ring",
-    description: "A ring humming with faint energy.",
-    cost: 100,
-    icon: "💍",
-    bonus: "+4 Intelligence (flavor)",
-    type: "accessory",
-  },
-  {
-    id: "monarch-cloak",
-    name: "Monarch Cloak",
-    description: "A cloak worthy of a rising monarch.",
-    cost: 150,
-    icon: "🧥",
-    bonus: "+10 Presence (flavor)",
-    type: "cosmetic",
-  },
-  {
     id: "shadow-rest-pass",
     name: "Shadow Rest Pass",
-    description: "A rare pass that lets you skip today's daily training.",
+    description:
+      "A rare pass that lets you skip today's daily training. The day is locked with no EXP or gold.",
     cost: 200,
     icon: "🌑",
-    bonus: "Consume to complete today's daily quests instantly",
+    bonus: "Skip today's quests; no reward",
     type: "rare",
     consumable: true,
     effect: "skip_daily",
   },
+  {
+    id: "instant-dungeon-clear",
+    name: "Instant Dungeon Clear",
+    description:
+      "Clear today's daily quest instantly. EXP and gold are reduced by 70%.",
+    cost: 350,
+    icon: "⚔️",
+    bonus: "30% EXP and gold; locks the day",
+    type: "rare",
+    consumable: true,
+    effect: "instant_clear",
+  },
 ];
-

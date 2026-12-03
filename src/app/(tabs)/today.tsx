@@ -19,6 +19,7 @@ import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
 import { useToday } from "../../features/level/hooks/useToday";
 import {
   QUEST_CONFIG,
+  type DailyStatus,
   type QuestKey,
   type QuestTargets,
 } from "../../features/level";
@@ -46,6 +47,16 @@ function getQuestMeta(key: QuestKey, targets: QuestTargets) {
   };
 }
 
+function getCompleteTitle(
+  isSaving: boolean,
+  dailyStatus: DailyStatus,
+): string {
+  if (isSaving) return "Saving...";
+  if (dailyStatus === "completed") return "COMPLETED TODAY";
+  if (dailyStatus === "skipped") return "SKIPPED TODAY";
+  return "COMPLETE QUEST";
+}
+
 export default function TodayScreen() {
   const {
     quests,
@@ -53,13 +64,13 @@ export default function TodayScreen() {
     toggleQuest,
     submitQuests,
     level,
+    dailyStatus,
     isLoading,
     isSaving,
     isCached,
     isOnline,
     error,
     refresh,
-    applyPendingTargets,
   } = useToday();
 
   const [xpAnim] = useState(() => new Animated.Value(0));
@@ -79,6 +90,8 @@ export default function TodayScreen() {
           ? `+${exp} EXP, +${gold} gold`
           : "Quest progress saved. EXP and gold updated.";
       setAnnouncement(msg);
+    } else if (result.alreadyCompleted) {
+      setAnnouncement("Daily quest already completed today.");
     }
   }, [submitQuests]);
 
@@ -119,8 +132,8 @@ export default function TodayScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void applyPendingTargets();
-    }, [applyPendingTargets]),
+      void refresh();
+    }, [refresh]),
   );
 
   useEffect(() => {
@@ -294,10 +307,15 @@ export default function TodayScreen() {
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <Button
-            title={isSaving ? "Saving..." : "COMPLETE QUEST"}
+            title={getCompleteTitle(isSaving, dailyStatus)}
             loading={isSaving}
             onPress={() => void handleSubmit()}
-            disabled={!allQuestsComplete || isSaving || isOnline !== true}
+            disabled={
+              dailyStatus !== "none" ||
+              !allQuestsComplete ||
+              isSaving ||
+              isOnline !== true
+            }
             style={styles.submitBtn}
           />
         </ScrollView>

@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { Alert, StyleSheet, Switch, View } from "react-native";
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  View,
+} from "react-native";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Button } from "../../shared/components/ui/Button";
 import { Text } from "../../shared/components/ui/Text";
@@ -49,53 +57,71 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      {isOnline === false ? (
-        <OfflineBanner
-          message={
-            isProfileCached
-              ? "Offline — showing your saved hunter name. Quest updates need a connection."
-              : "Offline — profile and reminder settings stay on this device."
-          }
-        />
-      ) : null}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 80 : 0}
+      >
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          overScrollMode="never"
+          bounces={false}
+          alwaysBounceVertical={false}
+        >
+          {isOnline === false ? (
+            <OfflineBanner
+              message={
+                isProfileCached
+                  ? "Offline — showing your saved hunter name. Quest updates need a connection."
+                  : "Offline — profile and reminder settings stay on this device."
+              }
+            />
+          ) : null}
 
-      <Text variant="heading" style={styles.title}>
-        Profile
-      </Text>
+          <Text variant="heading" style={styles.title}>
+            Profile
+          </Text>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>Hunter</Text>
-        <Text style={styles.value}>{username ?? "Player"}</Text>
-      </View>
-
-      <View style={styles.card}>
-        <View style={styles.row}>
-          <View style={styles.rowText}>
-            <Text style={styles.rowTitle}>Daily Quest Reminder</Text>
-            <Text style={styles.rowSub}>
-              Get a daily notification at 8:00 PM to complete your quests.
-            </Text>
+          <View style={styles.card}>
+            <Text style={styles.label}>Hunter</Text>
+            <Text style={styles.value}>{username ?? "Player"}</Text>
           </View>
-          <Switch
-            value={remindersEnabled}
-            onValueChange={(v) => void toggleReminders(v)}
-            disabled={loadingReminder}
-            trackColor={{ false: colors.border, true: colors.neon }}
-            thumbColor={colors.text}
-          />
-        </View>
-      </View>
 
-      <QuestTargetsCard />
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={styles.rowTitle}>Daily Quest Reminder</Text>
+                <Text style={styles.rowSub}>
+                  Get a daily notification at 8:00 PM to complete your quests.
+                </Text>
+              </View>
+              <Switch
+                value={remindersEnabled}
+                onValueChange={(v) => void toggleReminders(v)}
+                disabled={loadingReminder}
+                trackColor={{ false: colors.border, true: colors.neon }}
+                thumbColor={colors.text}
+              />
+            </View>
+          </View>
 
-      <AppUpdateCard />
+          <QuestTargetsCard />
 
-      <Button title="Log Out" onPress={() => void logout()} />
+          <AppUpdateCard />
+
+          <Button title="Log Out" onPress={() => void logout()} />
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  scroll: { paddingBottom: spacing.xl },
   title: { marginBottom: spacing.lg },
   card: {
     backgroundColor: colors.surfaceLight,

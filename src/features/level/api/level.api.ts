@@ -1,6 +1,12 @@
 import { supabase } from "../../../services/api/supabase";
 import { getLocalDateKey } from "../../../shared/utils/date";
 import { assertOnline } from "../../../shared/utils/network";
+import {
+  dailyStatusFromRow,
+  isDailyStatus,
+  type DailyStatus,
+} from "../daily";
+import type { QuestValues } from "../rewards";
 
 export interface ProgressRow {
   pushups: number;
@@ -21,14 +27,44 @@ export interface LevelInfo {
   xp_percent: number;
 }
 
-export interface QuestSave {
-  /** Reps/steps completed this session — added to the totals. */
-  pushups: number;
-  situps: number;
-  squats: number;
-  steps: number;
+export interface TodayData {
+  progress: ProgressRow;
+  level: LevelInfo;
+  username: string;
+  dailyStatus: DailyStatus;
+}
+
+export interface QuestSave extends QuestValues {
   /** Checkbox state, e.g. "1010" (pushups + squats done today). */
   mask: string;
+}
+
+export interface QuestSaveResult {
+  applied: boolean;
+  alreadyCompleted: boolean;
+  expGained: number;
+  goldGained: number;
+  dailyStatus: DailyStatus;
+}
+
+export type DailyCompletionMode = "submit" | "skip" | "instant";
+
+export interface DailyCompletionInput {
+  date?: string;
+  mode: DailyCompletionMode;
+  pushups?: number;
+  situps?: number;
+  squats?: number;
+  steps?: number;
+  mask?: string;
+}
+
+interface DailyQuestRpcRow {
+  applied: boolean;
+  already_completed: boolean;
+  exp_gained: number | string | null;
+  gold_gained: number | string | null;
+  daily_status: string;
 }
 
 /** Mask bit order: [pushups, situps, squats, steps] */
@@ -43,25 +79,73 @@ async function requireUserId(): Promise<string> {
   return session.user.id;
 }
 
-export const levelApi = {
-  /** Full data for the Today screen: stats + level from the RPC. */
-  async getToday(): Promise<{ progress: ProgressRow; level: LevelInfo; username: string }> {
-    const userId = await requireUserId();
+/**
+ * Claims today's daily_progress row and awards progress/gold in one database
+ * transaction. The RPC is the only writer, so concurrent requests cannot both
+ * award the same local day.
+ */
+export async function completeDailyQuest(
+  input: DailyCompletionInput,
+): Promise<QuestSaveResult> {
+  await assertOnline();
 
-    const [{ data: progress, error: pErr }, { data: level, error: lErr }, {
-      data: profile,
-    }] = await Promise.all([
+  const { data, error } = await supabase.rpc("complete_daily_quest", {
+    p_date: input.date ?? getLocalDateKey(),
+    p_mode: input.mode,
+    p_pushups: Math.max(0, Math.floor(input.pushups ?? 0)),
+    p_situps: Math.max(0, Math.floor(input.situps ?? 0)),
+    p_squats: Math.max(0, Math.floor(input.squats ?? 0)),
+    p_steps: Math.max(0, Math.floor(input.steps ?? 0)),
+    p_mask: input.mask ?? "1111",
+  });
+  if (error) throw new Error(error.message);
+
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | DailyQuestRpcRow
+    | null
+    | undefined;
+  if (!row) throw new Error("Daily quest completion failed");
+
+  return {
+    applied: row.applied === true,
+    alreadyCompleted: row.already_completed === true,
+    expGained: Number(row.exp_gained ?? 0),
+    goldGained: Number(row.gold_gained ?? 0),
+    dailyStatus: isDailyStatus(row.daily_status)
+      ? row.daily_status
+      : "completed",
+  };
+}
+
+export const levelApi = {
+  /** Full data for the Today screen: stats + level + today's lock state. */
+  async getToday(): Promise<TodayData> {
+    const userId = await requireUserId();
+    const today = getLocalDateKey();
+
+    const [
+      { data: progress, error: pErr },
+      { data: level, error: lErr },
+      { data: profile },
+      { data: daily, error: dErr },
+    ] = await Promise.all([
       supabase.from("progress").select("*").eq("user_id", userId).single(),
       supabase.rpc("get_level", { p_user_id: userId }),
       supabase.from("profiles").select("username").eq("id", userId).single(),
+      supabase
+        .from("daily_progress")
+        .select("pushups, situps, squats, steps")
+        .eq("user_id", userId)
+        .eq("date", today)
+        .maybeSingle(),
     ]);
     if (pErr) throw new Error(pErr.message);
     if (lErr) throw new Error(lErr.message);
+    if (dErr) throw new Error(dErr.message);
 
     let row = progress as ProgressRow;
 
     // Daily reset: new local day → clear checkboxes
-    const today = getLocalDateKey();
     if (row.last_reset !== today) {
       await supabase
         .from("progress")
@@ -74,67 +158,19 @@ export const levelApi = {
       progress: row,
       level: (level as LevelInfo[])[0],
       username: (profile?.username as string) ?? "Player",
+      dailyStatus: dailyStatusFromRow(daily as QuestValues | null),
     };
   },
 
-  /** Adds reps/steps to the totals, stores the updated checkbox mask, logs daily history, and awards gold. */
-  async saveQuests(save: QuestSave): Promise<void> {
-    await assertOnline();
-    const userId = await requireUserId();
-    const today = getLocalDateKey();
-
-    // Fetch current totals, then write incremented values
-    // (supabase-js has no SQL-increment support in the query builder)
-    const { data: current, error: fetchErr } = await supabase
-      .from("progress")
-      .select("pushups, situps, squats, steps, gold")
-      .eq("user_id", userId)
-      .single();
-    if (fetchErr) throw new Error(fetchErr.message);
-
-    const expDelta =
-      save.pushups / 25 +
-      save.situps / 25 +
-      save.squats / 25 +
-      save.steps / 1600;
-    const goldEarned = Math.max(0, Math.floor(expDelta * 10));
-
-    const { error } = await supabase
-      .from("progress")
-      .update({
-        pushups: current.pushups + save.pushups,
-        situps: current.situps + save.situps,
-        squats: current.squats + save.squats,
-        steps: current.steps + save.steps,
-        gold: (current.gold ?? 0) + goldEarned,
-        quest_mask: save.mask,
-        last_reset: today,
-      })
-      .eq("user_id", userId);
-    if (error) throw new Error(error.message);
-
-    // Upsert today's daily history so stats can chart progress over time.
-    const { data: daily, error: dailyFetchErr } = await supabase
-      .from("daily_progress")
-      .select("pushups, situps, squats, steps, intelligence, work")
-      .eq("user_id", userId)
-      .eq("date", today)
-      .maybeSingle();
-    if (dailyFetchErr) throw new Error(dailyFetchErr.message);
-
-    const { error: dailyErr } = await supabase.from("daily_progress").upsert(
-      {
-        user_id: userId,
-        date: today,
-        pushups: (daily?.pushups ?? 0) + save.pushups,
-        situps: (daily?.situps ?? 0) + save.situps,
-        squats: (daily?.squats ?? 0) + save.squats,
-        steps: (daily?.steps ?? 0) + save.steps,
-        intelligence: daily?.intelligence ?? 0,
-        work: daily?.work ?? 0,
-      },
-      { onConflict: "user_id,date" },
-    );
-    if (dailyErr) throw new Error(dailyErr.message);
+  /** Atomically submits today's quests; repeat submits are a no-op. */
+  async saveQuests(save: QuestSave): Promise<QuestSaveResult> {
+    return completeDailyQuest({
+      mode: "submit",
+      pushups: save.pushups,
+      situps: save.situps,
+      squats: save.squats,
+      steps: save.steps,
+      mask: save.mask,
+    });
   },
 };

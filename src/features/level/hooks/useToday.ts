@@ -17,7 +17,9 @@ import {
   QUEST_KEYS,
   type LevelInfo,
   type ProgressRow,
+  type TodayData,
 } from "../api/level.api";
+import { isDailyStatus, type DailyStatus } from "../daily";
 import {
   QUEST_CONFIG,
   type QuestKey,
@@ -27,12 +29,10 @@ import { useQuestSettingsStore } from "../store/questSettings.store";
 export { effectiveQuestValue, QUEST_CONFIG } from "../questTargets";
 export type { QuestKey, QuestTargets } from "../questTargets";
 
-interface TodayCache {
-  progress: ProgressRow;
-  level: LevelInfo;
-  username: string;
+type CachedToday = Omit<TodayData, "dailyStatus"> & {
+  dailyStatus?: DailyStatus;
   cachedDate: string;
-}
+};
 
 export interface Quest {
   key: QuestKey;
@@ -46,6 +46,7 @@ export interface QuestSubmitResult {
   ok: boolean;
   expGained: number;
   goldGained: number;
+  alreadyCompleted?: boolean;
   offline?: boolean;
 }
 
@@ -69,8 +70,8 @@ function questsFromProgress(progress: ProgressRow): Quest[] {
   return initialQuests.map((q) => ({ ...q, done: done.has(q.key) }));
 }
 
-function isTodayCache(value: unknown): value is TodayCache {
-  const v = value as Partial<TodayCache> | null;
+function isTodayCache(value: unknown): value is CachedToday {
+  const v = value as Partial<CachedToday> | null;
   const progress = v?.progress as Partial<ProgressRow> | undefined;
   const level = v?.level as Partial<LevelInfo> | undefined;
   return (
@@ -79,6 +80,7 @@ function isTodayCache(value: unknown): value is TodayCache {
     !!level &&
     typeof v.cachedDate === "string" &&
     typeof v.username === "string" &&
+    (v.dailyStatus === undefined || isDailyStatus(v.dailyStatus)) &&
     typeof progress.quest_mask === "string" &&
     QUEST_KEYS.every((key) => typeof progress[key] === "number") &&
     typeof level.level === "number" &&
@@ -101,6 +103,7 @@ export function useToday() {
     xp_percent: 0,
   });
   const [username, setUsername] = useState("Player");
+  const [dailyStatus, setDailyStatus] = useState<DailyStatus>("none");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isCached, setIsCached] = useState(false);
@@ -119,15 +122,13 @@ export function useToday() {
     await clearPendingQuestTargets();
   }, []);
 
-  const applyTodayData = useCallback(
-    (data: Omit<TodayCache, "cachedDate">) => {
-      setProgress(data.progress);
-      setLevel(data.level);
-      setUsername(data.username);
-      setQuests(questsFromProgress(data.progress));
-    },
-    [],
-  );
+  const applyTodayData = useCallback((data: TodayData) => {
+    setProgress(data.progress);
+    setLevel(data.level);
+    setUsername(data.username);
+    setDailyStatus(data.dailyStatus);
+    setQuests(questsFromProgress(data.progress));
+  }, []);
 
   const refresh = useCallback(async () => {
     const key = offlineKey("today", userId);
@@ -141,15 +142,20 @@ export function useToday() {
       const cached = await readOfflineCache(key, isTodayCache);
       if (cached) {
         const today = getLocalDateKey();
-        const progress =
-          cached.cachedDate === today
-            ? cached.progress
-            : {
-                ...cached.progress,
-                quest_mask: "0000",
-                last_reset: today,
-              };
-        applyTodayData({ ...cached, progress });
+        const isStale = cached.cachedDate !== today;
+        const progress = isStale
+          ? {
+              ...cached.progress,
+              quest_mask: "0000",
+              last_reset: today,
+            }
+          : cached.progress;
+        applyTodayData({
+          progress,
+          level: cached.level,
+          username: cached.username,
+          dailyStatus: isStale ? "none" : (cached.dailyStatus ?? "none"),
+        });
         setIsCached(true);
         setError(null);
       } else {
@@ -187,6 +193,15 @@ export function useToday() {
       return { ok: false, expGained: 0, goldGained: 0, offline: true };
     }
 
+    if (dailyStatus !== "none") {
+      return {
+        ok: false,
+        expGained: 0,
+        goldGained: 0,
+        alreadyCompleted: true,
+      };
+    }
+
     setIsSaving(true);
     setError(null);
     try {
@@ -198,22 +213,35 @@ export function useToday() {
         ]),
       ) as Record<QuestKey, number>;
 
-      const expGained =
-        reps.pushups / 25 +
-        reps.situps / 25 +
-        reps.squats / 25 +
-        reps.steps / 1600;
-      const goldGained = Math.max(0, Math.floor(expGained * 10));
-
-      await levelApi.saveQuests({
+      const result = await levelApi.saveQuests({
         pushups: reps.pushups,
         situps: reps.situps,
         squats: reps.squats,
         steps: reps.steps,
         mask: maskFromQuests(quests),
       });
+
+      // Lock immediately even if the follow-up refresh fails.
+      if (result.applied || result.alreadyCompleted) {
+        setDailyStatus(result.dailyStatus);
+      }
+
       await refresh();
-      return { ok: true, expGained, goldGained };
+
+      if (result.alreadyCompleted) {
+        return {
+          ok: false,
+          expGained: 0,
+          goldGained: 0,
+          alreadyCompleted: true,
+        };
+      }
+
+      return {
+        ok: true,
+        expGained: result.expGained,
+        goldGained: result.goldGained,
+      };
     } catch (e) {
       const offline = !(await isOnlineNow());
       setError(
@@ -237,6 +265,7 @@ export function useToday() {
     progress,
     level,
     username,
+    dailyStatus,
     isLoading,
     isSaving,
     isCached,

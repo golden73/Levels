@@ -6,6 +6,7 @@ import {
   writeOfflineCache,
 } from "../../../shared/utils/offlineCache";
 import { isOnlineNow } from "../../../shared/utils/network";
+import { useQuestSettingsStore } from "../../level/store/questSettings.store";
 import { itemsApi, type ItemsState } from "../api/items.api";
 
 function isItemsState(value: unknown): value is ItemsState {
@@ -102,7 +103,8 @@ export function useItems() {
       setIsBusy(true);
       setError(null);
       try {
-        await itemsApi.useItem(itemId);
+        const targets = useQuestSettingsStore.getState().targets;
+        await itemsApi.useItem(itemId, targets);
         await refresh();
       } catch (e) {
         setError(e instanceof Error ? e.message : "Use failed");

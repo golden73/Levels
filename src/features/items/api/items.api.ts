@@ -1,6 +1,8 @@
 import { supabase } from "../../../services/api/supabase";
-import { getLocalDateKey } from "../../../shared/utils/date";
 import { assertOnline } from "../../../shared/utils/network";
+import { completeDailyQuest } from "../../level/api/level.api";
+import type { DailyStatus } from "../../level/daily";
+import type { QuestValues } from "../../level/rewards";
 import { SHOP_ITEMS, type ShopItem } from "../catalog";
 
 export interface ItemsState {
@@ -8,6 +10,12 @@ export interface ItemsState {
   ownedItemIds: string[];
   equippedItemId: string | null;
   catalog: ShopItem[];
+}
+
+export interface ItemUseResult {
+  dailyStatus: DailyStatus;
+  expGained: number;
+  goldGained: number;
 }
 
 async function requireUserId(): Promise<string> {
@@ -105,7 +113,10 @@ export const itemsApi = {
     if (error) throw new Error(error.message);
   },
 
-  async useItem(itemId: string): Promise<void> {
+  async useItem(
+    itemId: string,
+    questValues?: QuestValues,
+  ): Promise<ItemUseResult> {
     await assertOnline();
     const userId = await requireUserId();
     const item = SHOP_ITEMS.find((i) => i.id === itemId);
@@ -120,13 +131,29 @@ export const itemsApi = {
     if (ownedErr) throw new Error(ownedErr.message);
     if (!owned) throw new Error("Item not owned");
 
-    if (item.effect === "skip_daily") {
-      const today = getLocalDateKey();
-      const { error: progressErr } = await supabase
-        .from("progress")
-        .update({ quest_mask: "1111", last_reset: today })
-        .eq("user_id", userId);
-      if (progressErr) throw new Error(progressErr.message);
+    const mode =
+      item.effect === "skip_daily"
+        ? "skip"
+        : item.effect === "instant_clear"
+          ? "instant"
+          : null;
+    if (!mode) throw new Error("Item cannot be used");
+    if (mode === "instant" && !questValues) {
+      throw new Error("Quest targets unavailable.");
+    }
+
+    const completion = await completeDailyQuest({
+      mode,
+      pushups: mode === "instant" ? (questValues?.pushups ?? 0) : 0,
+      situps: mode === "instant" ? (questValues?.situps ?? 0) : 0,
+      squats: mode === "instant" ? (questValues?.squats ?? 0) : 0,
+      steps: mode === "instant" ? (questValues?.steps ?? 0) : 0,
+    });
+    if (completion.alreadyCompleted) {
+      throw new Error("Daily quest already completed today.");
+    }
+    if (!completion.applied) {
+      throw new Error("Daily quest completion failed.");
     }
 
     const { error: consumeErr } = await supabase
@@ -135,5 +162,11 @@ export const itemsApi = {
       .eq("user_id", userId)
       .eq("item_id", itemId);
     if (consumeErr) throw new Error(consumeErr.message);
+
+    return {
+      dailyStatus: completion.dailyStatus,
+      expGained: completion.expGained,
+      goldGained: completion.goldGained,
+    };
   },
 };
