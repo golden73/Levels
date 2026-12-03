@@ -6,7 +6,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,20 +16,18 @@ import { Text } from "../../shared/components/ui/Text";
 import { Button } from "../../shared/components/ui/Button";
 import { SystemAnnouncement } from "../../shared/components/system/SystemAnnouncement";
 import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
-import { useToday, type Quest } from "../../features/level/hooks/useToday";
+import { useToday } from "../../features/level/hooks/useToday";
+import {
+  QUEST_CONFIG,
+  type QuestKey,
+  type QuestTargets,
+} from "../../features/level";
 import { colors, fonts, spacing, typography } from "../../theme";
 import { getLocalDateKey, msUntilNextLocalMidnight } from "../../shared/utils/date";
 import { storage } from "../../services/storage/storage";
 
 const PENALTIES_ENABLED = false;
 const NOTIFICATION_SEEN_KEY = "today.notificationSeenDate";
-
-const QUEST_META: Record<string, { unit: string; target?: number; max: number; inputLabel: string }> = {
-  pushups: { unit: "reps", target: 100, max: 500, inputLabel: "Push-ups count" },
-  situps: { unit: "reps", target: 100, max: 500, inputLabel: "Sit-ups count" },
-  squats: { unit: "reps", target: 100, max: 500, inputLabel: "Squats count" },
-  steps: { unit: "steps", target: 10000, max: 50000, inputLabel: "Steps count" },
-};
 
 function formatCountdown(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -40,21 +37,20 @@ function formatCountdown(ms: number): string {
   return [hours, minutes, seconds].map((v) => String(v).padStart(2, "0")).join(":");
 }
 
-function getQuestMeta(quest: Quest) {
-  const fallback = QUEST_META[quest.key];
+function getQuestMeta(key: QuestKey, targets: QuestTargets) {
+  const config = QUEST_CONFIG[key];
   return {
-    unit: quest.unit ?? fallback?.unit ?? "reps",
-    target: quest.target ?? fallback?.target,
-    max: quest.max ?? fallback?.max ?? 99999,
-    inputLabel: fallback?.inputLabel ?? `${quest.label} count`,
+    unit: config.unit,
+    target: targets[key],
+    displayLabel: `${config.label} count`,
   };
 }
 
 export default function TodayScreen() {
   const {
     quests,
+    targets,
     toggleQuest,
-    setQuestValue,
     submitQuests,
     level,
     isLoading,
@@ -143,10 +139,7 @@ export default function TodayScreen() {
     outputRange: ["0%", "100%"],
   });
 
-  const completeCount = quests.filter(
-    (quest) =>
-      quest.done && quest.value.trim() !== "" && Number(quest.value) > 0,
-  ).length;
+  const completeCount = quests.filter((quest) => quest.done).length;
   const totalCount = quests.length;
   const allQuestsComplete = totalCount > 0 && completeCount === totalCount;
   const urgent = countdownMs < 2 * 60 * 60 * 1000;
@@ -252,7 +245,7 @@ export default function TodayScreen() {
 
           <View style={styles.questList}>
             {quests.map((quest) => {
-              const meta = getQuestMeta(quest);
+              const meta = getQuestMeta(quest.key, targets);
               return (
                 <Pressable
                   key={quest.key}
@@ -268,22 +261,22 @@ export default function TodayScreen() {
 
                   <View style={styles.questInfo}>
                     <Text style={styles.questLabel}>{quest.label}</Text>
-                    {typeof meta.target === "number" ? (
-                      <Text style={styles.questTarget}>target {meta.target}</Text>
-                    ) : null}
                   </View>
 
-                  <TextInput
-                    style={styles.questInput}
-                    value={quest.value}
-                    onChangeText={(v) => setQuestValue(quest.key, v)}
-                    keyboardType="number-pad"
-                    inputMode="numeric"
-                    placeholder="0"
-                    placeholderTextColor={colors.textMuted}
-                    accessibilityLabel={meta.inputLabel}
-                    maxLength={String(meta.max).length}
-                  />
+                  <View style={styles.fraction}>
+                    <Text
+                      style={styles.numerator}
+                      accessibilityLabel={`${meta.displayLabel}: ${
+                        quest.done ? meta.target : 0
+                      }`}
+                      accessibilityHint={`Target ${meta.target} ${meta.unit}`}
+                    >
+                      {quest.done ? String(meta.target) : "0"}
+                    </Text>
+                    <Text style={styles.fractionSlash}>/</Text>
+                    <Text style={styles.denominator}>{String(meta.target)}</Text>
+                  </View>
+
                   <Text style={styles.unitLabel}>{meta.unit}</Text>
                 </Pressable>
               );
@@ -422,16 +415,20 @@ const styles = StyleSheet.create({
   checkMark: { color: colors.neon, fontWeight: "700" },
   questInfo: { flex: 1 },
   questLabel: { color: colors.text, fontWeight: "500" },
-  questTarget: { color: colors.textMuted, ...typography.small, marginTop: 2 },
-  questInput: {
-    width: 72,
-    backgroundColor: colors.surface,
-    borderRadius: 6,
+  fraction: {
+    width: 96,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 4,
+  },
+  numerator: {
+    minWidth: 24,
     color: colors.text,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
     textAlign: "right",
   },
+  fractionSlash: { color: colors.textMuted },
+  denominator: { color: colors.textMuted },
   unitLabel: {
     width: 44,
     color: colors.textMuted,

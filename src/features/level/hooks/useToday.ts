@@ -18,6 +18,14 @@ import {
   type LevelInfo,
   type ProgressRow,
 } from "../api/level.api";
+import {
+  QUEST_CONFIG,
+  type QuestKey,
+} from "../questTargets";
+import { useQuestSettingsStore } from "../store/questSettings.store";
+
+export { effectiveQuestValue, QUEST_CONFIG } from "../questTargets";
+export type { QuestKey, QuestTargets } from "../questTargets";
 
 interface TodayCache {
   progress: ProgressRow;
@@ -27,14 +35,11 @@ interface TodayCache {
 }
 
 export interface Quest {
-  key: (typeof QUEST_KEYS)[number];
+  key: QuestKey;
   label: string;
-  /** Values entered by the user this session. */
+  /** Pre-filled by Sage suggestions; not user-editable. */
   value: string;
   done: boolean;
-  target?: number;
-  unit?: string;
-  max?: number;
 }
 
 export interface QuestSubmitResult {
@@ -44,24 +49,11 @@ export interface QuestSubmitResult {
   offline?: boolean;
 }
 
-export const QUEST_CONFIG: Record<
-  (typeof QUEST_KEYS)[number],
-  { label: string; unit: string; target: number; max: number }
-> = {
-  pushups: { label: "Push-Ups", unit: "reps", target: 100, max: 500 },
-  situps: { label: "Sit-Ups", unit: "reps", target: 100, max: 500 },
-  squats: { label: "Squats", unit: "reps", target: 100, max: 500 },
-  steps: { label: "Steps", unit: "steps", target: 10000, max: 50000 },
-};
-
 const initialQuests: Quest[] = QUEST_KEYS.map((key) => ({
   key,
   label: QUEST_CONFIG[key].label,
   value: "",
   done: false,
-  target: QUEST_CONFIG[key].target,
-  unit: QUEST_CONFIG[key].unit,
-  max: QUEST_CONFIG[key].max,
 }));
 
 function maskFromQuests(quests: Quest[]): string {
@@ -99,6 +91,7 @@ function isTodayCache(value: unknown): value is TodayCache {
 export function useToday() {
   const userId = useAuthStore((s) => s.userId);
   const { isOnline } = useIsOnline();
+  const targets = useQuestSettingsStore((s) => s.targets);
   const [quests, setQuests] = useState<Quest[]>(initialQuests);
   const [progress, setProgress] = useState<ProgressRow | null>(null);
   const [level, setLevel] = useState<LevelInfo>({
@@ -181,27 +174,13 @@ export function useToday() {
     void refresh();
   }, [refresh]);
 
-  const toggleQuest = (key: string) => {
+  const toggleQuest = (key: QuestKey) => {
     setQuests((prev) =>
       prev.map((q) => (q.key === key ? { ...q, done: !q.done } : q)),
     );
   };
 
-  const setQuestValue = (key: string, value: string) => {
-    const digitsOnly = value.replace(/[^0-9]/g, "");
-    setQuests((prev) =>
-      prev.map((q) => {
-        if (q.key !== key) return q;
-        if (digitsOnly === "") return { ...q, value: "" };
-        const n = parseInt(digitsOnly, 10);
-        const max = q.max ?? QUEST_CONFIG[q.key].max;
-        const clamped = Math.min(Number.isFinite(n) ? n : 0, max);
-        return { ...q, value: String(clamped) };
-      }),
-    );
-  };
-
-  /** Submits entered values + checkbox mask, then re-fetches level data. */
+  /** Submits target values for ticked quests + checkbox mask, then re-fetches level data. */
   const submitQuests = async (): Promise<QuestSubmitResult> => {
     if (isOnline === false || !(await isOnlineNow())) {
       setError(OFFLINE_MESSAGE);
@@ -211,13 +190,13 @@ export function useToday() {
     setIsSaving(true);
     setError(null);
     try {
+      // Ticked quests count the full target; unticked quests count 0.
       const reps = Object.fromEntries(
-        QUEST_KEYS.map((key) => {
-          const raw = quests.find((q) => q.key === key)?.value ?? "0";
-          const n = Math.max(0, parseInt(raw, 10) || 0); // no negatives
-          return [key, n];
-        }),
-      ) as Record<(typeof QUEST_KEYS)[number], number>;
+        QUEST_KEYS.map((key) => [
+          key,
+          quests.find((q) => q.key === key)?.done ? targets[key] : 0,
+        ]),
+      ) as Record<QuestKey, number>;
 
       const expGained =
         reps.pushups / 25 +
@@ -252,8 +231,8 @@ export function useToday() {
 
   return {
     quests,
+    targets,
     toggleQuest,
-    setQuestValue,
     submitQuests,
     progress,
     level,
