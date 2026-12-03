@@ -6,6 +6,7 @@ import { Text } from "../../shared/components/ui/Text";
 import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
 import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useAuthStore } from "../../features/auth";
+import { AppUpdateCard, QuestTargetsCard } from "../../features/profile";
 import {
   getDailyQuestReminderEnabled,
   setDailyQuestReminderEnabled,
@@ -84,6 +85,10 @@ export default function ProfileScreen() {
           />
         </View>
       </View>
+
+      <QuestTargetsCard />
+
+      <AppUpdateCard />
 
       <Button title="Log Out" onPress={() => void logout()} />
     </Screen>
