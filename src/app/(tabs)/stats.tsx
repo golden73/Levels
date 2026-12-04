@@ -17,16 +17,24 @@ import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useStats } from "../../features/stats/hooks/useStats";
 import {
   statValuesForLevel,
-  type StatKey,
-} from "../../features/stats/statGrowth";
+  willStatForCompletedDays,
+} from "../../features/stats";
+import {
+  ExamsCard,
+  intStatForExp,
+  totalIntExp,
+  useExams,
+} from "../../features/exams";
 import { isUnlocked, UNLOCKS } from "../../features/level/unlocks";
 import { getLocalDateKey } from "../../shared/utils/date";
 import { sageResponseSchema, type SageResponse } from "../../features/ai/schemas";
 import { storage } from "../../services/storage/storage";
 import { colors, fonts, spacing, typography } from "../../theme";
 
+type DisplayStatKey = "STR" | "END" | "INT" | "WILL";
+
 interface StatDef {
-  key: StatKey;
+  key: DisplayStatKey;
   name: string;
   categories: string[];
   color: string;
@@ -35,17 +43,17 @@ interface StatDef {
 const STATS: StatDef[] = [
   { key: "STR", name: "Strength", categories: ["pushups", "situps", "squats"], color: colors.gold },
   { key: "END", name: "Endurance", categories: ["steps"], color: colors.gold },
-  { key: "INT", name: "Intelligence", categories: ["intelligence"], color: colors.neon },
-  { key: "DIS", name: "Discipline", categories: ["work"], color: colors.neon },
+  { key: "INT", name: "Intelligence", categories: [], color: colors.neon },
+  { key: "WILL", name: "Willpower", categories: [], color: colors.neon },
 ];
 
-// Ranks tuned for fixed level-based growth.
+// Ranks tuned for the slower fixed growth (+1/level) and exam-based INT.
 const RANK_THRESHOLDS: { letter: string; min: number }[] = [
-  { letter: "S", min: 250 },
-  { letter: "A", min: 150 },
-  { letter: "B", min: 80 },
-  { letter: "C", min: 40 },
-  { letter: "D", min: 18 },
+  { letter: "S", min: 100 },
+  { letter: "A", min: 60 },
+  { letter: "B", min: 35 },
+  { letter: "C", min: 20 },
+  { letter: "D", min: 10 },
   { letter: "E", min: 0 },
 ];
 
@@ -113,6 +121,14 @@ function LockedTeaser({ level }: { level: number }) {
 
 export default function StatsScreen() {
   const { data, isLoading, isCached, error, refresh } = useStats();
+  const {
+    exams,
+    isLoading: examsLoading,
+    error: examsError,
+    addExam,
+    setScore,
+    removeExam,
+  } = useExams();
   const { isOnline } = useIsOnline();
   const [gauge] = useState(() => new Animated.Value(0));
   const [refreshing, setRefreshing] = useState(false);
@@ -152,19 +168,29 @@ export default function StatsScreen() {
   });
 
   const history = useMemo(() => data?.history ?? [], [data?.history]);
+  const completedDays = data?.completedDays ?? 0;
 
   const statRows = useMemo(() => {
     const todayDay = getTodayHistoryDay(history);
-    const fixedValues = statValuesForLevel(levelNum);
+    const levelStats = statValuesForLevel(levelNum);
+    const values: Record<DisplayStatKey, number> = {
+      STR: levelStats.STR,
+      END: levelStats.END,
+      INT: intStatForExp(totalIntExp(exams)),
+      WILL: willStatForCompletedDays(completedDays),
+    };
     const rows = STATS.map((def) => {
-      const value = fixedValues[def.key];
-      const todayChange = todayDay ? statExpFromHistoryDay(todayDay, def.categories) : 0;
+      const value = values[def.key];
+      const todayChange =
+        def.categories.length > 0 && todayDay
+          ? statExpFromHistoryDay(todayDay, def.categories)
+          : 0;
       return { ...def, value, todayChange, rank: getRank(value) };
     });
     const max = Math.max(...rows.map((r) => r.value), 0.0001);
     const minValue = Math.min(...rows.map((r) => r.value));
     return { rows, max, minValue };
-  }, [history, levelNum]);
+  }, [completedDays, exams, history, levelNum]);
 
   const historyStats = useMemo(() => {
     const maxDailyExp = Math.max(...history.map((h) => Number(h.exp)), 0.0001);
@@ -347,6 +373,15 @@ export default function StatsScreen() {
             );
           })}
         </SystemWindow>
+
+        <ExamsCard
+          exams={exams}
+          isLoading={examsLoading}
+          error={examsError}
+          onAdd={addExam}
+          onScore={setScore}
+          onRemove={removeExam}
+        />
 
         <Text variant="heading" style={styles.section}>History (last 14 days)</Text>
         {isUnlocked("statsHistory", levelNum) ? (
