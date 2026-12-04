@@ -30,6 +30,8 @@ export interface StatsData {
   totalExp: number;
   categories: CategoryExp[];
   history: DailyHistoryEntry[];
+  /** Lifetime days where at least one daily quest was completed. */
+  completedDays: number;
 }
 
 function buildCategories(p: ProgressRow): CategoryExp[] {
@@ -110,14 +112,30 @@ async function getHistory(days = 14): Promise<DailyHistoryEntry[]> {
   return history;
 }
 
+async function getCompletedDayCount(userId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from("daily_progress")
+    .select("date", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .or("pushups.gt.0,situps.gt.0,squats.gt.0,steps.gt.0");
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 export const statsApi = {
   async getStats(): Promise<StatsData> {
-    const [{ progress, level }, history] = await Promise.all([
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session?.user) throw new Error("Not signed in");
+
+    const [{ progress, level }, history, completedDays] = await Promise.all([
       levelApi.getToday(),
       getHistory(14),
+      getCompletedDayCount(session.user.id),
     ]);
     const categories = buildCategories(progress);
     const totalExp = categories.reduce((sum, c) => sum + c.exp, 0);
-    return { progress, level, totalExp, categories, history };
+    return { progress, level, totalExp, categories, history, completedDays };
   },
 };

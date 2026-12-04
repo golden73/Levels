@@ -6,7 +6,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../../shared/components/layout/Screen";
@@ -14,18 +14,27 @@ import { Text } from "../../shared/components/ui/Text";
 import { SystemWindow } from "../../shared/components/system/SystemWindow";
 import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
 import { useIsOnline } from "../../shared/hooks/useIsOnline";
-import { useAuthStore } from "../../features/auth/store/auth.store";
 import { useStats } from "../../features/stats/hooks/useStats";
+import {
+  statValuesForLevel,
+  willStatForCompletedDays,
+} from "../../features/stats";
+import {
+  ExamsCard,
+  intStatForExp,
+  totalIntExp,
+  useExams,
+} from "../../features/exams";
 import { isUnlocked, UNLOCKS } from "../../features/level/unlocks";
-import { storage } from "../../services/storage/storage";
 import { getLocalDateKey } from "../../shared/utils/date";
 import { sageResponseSchema, type SageResponse } from "../../features/ai/schemas";
+import { storage } from "../../services/storage/storage";
 import { colors, fonts, spacing, typography } from "../../theme";
 
-type StatKey = "STR" | "END" | "INT" | "DIS";
+type DisplayStatKey = "STR" | "END" | "INT" | "WILL";
 
 interface StatDef {
-  key: StatKey;
+  key: DisplayStatKey;
   name: string;
   categories: string[];
   color: string;
@@ -34,17 +43,17 @@ interface StatDef {
 const STATS: StatDef[] = [
   { key: "STR", name: "Strength", categories: ["pushups", "situps", "squats"], color: colors.gold },
   { key: "END", name: "Endurance", categories: ["steps"], color: colors.gold },
-  { key: "INT", name: "Intelligence", categories: ["intelligence"], color: colors.neon },
-  { key: "DIS", name: "Discipline", categories: ["work"], color: colors.neon },
+  { key: "INT", name: "Intelligence", categories: [], color: colors.neon },
+  { key: "WILL", name: "Willpower", categories: [], color: colors.neon },
 ];
 
-// Placeholder thresholds - tune later. Value is total stat EXP.
+// Ranks tuned for the slower fixed growth (+1/level) and exam-based INT.
 const RANK_THRESHOLDS: { letter: string; min: number }[] = [
-  { letter: "S", min: 5000 },
-  { letter: "A", min: 2500 },
-  { letter: "B", min: 1200 },
-  { letter: "C", min: 600 },
-  { letter: "D", min: 250 },
+  { letter: "S", min: 100 },
+  { letter: "A", min: 60 },
+  { letter: "B", min: 35 },
+  { letter: "C", min: 20 },
+  { letter: "D", min: 10 },
   { letter: "E", min: 0 },
 ];
 
@@ -66,45 +75,6 @@ function nextHardLevel(level: number): number {
 function shortDate(date: string): string {
   const [, m, d] = String(date).split("-");
   return `${m}/${d}`;
-}
-
-function sumCategoryExp(
-  categories: { key: string; exp: number }[],
-  keys: string[],
-): number {
-  return keys.reduce((sum, key) => {
-    const c = categories.find((x) => x.key === key);
-    return sum + Number(c?.exp ?? 0);
-  }, 0);
-}
-
-type StatValues = Record<StatKey, number>;
-
-interface StatSnapshot {
-  level: number;
-  values: StatValues;
-}
-
-const STAT_SNAPSHOT_KEY = "stats.levelSnapshot";
-
-function statSnapshotKey(userId: string): string {
-  return `${STAT_SNAPSHOT_KEY}:${userId}`;
-}
-
-function isStatSnapshot(value: unknown): value is StatSnapshot {
-  const v = value as Partial<StatSnapshot> | null;
-  if (!v || typeof v.level !== "number" || !v.values) return false;
-  return STATS.every((stat) => typeof v.values?.[stat.key] === "number");
-}
-
-function statValuesFromCategories(
-  categories: { key: string; exp: number }[],
-): StatValues {
-  const values = {} as StatValues;
-  for (const stat of STATS) {
-    values[stat.key] = sumCategoryExp(categories, stat.categories);
-  }
-  return values;
 }
 
 function statExpFromHistoryDay(
@@ -151,11 +121,16 @@ function LockedTeaser({ level }: { level: number }) {
 
 export default function StatsScreen() {
   const { data, isLoading, isCached, error, refresh } = useStats();
+  const {
+    exams,
+    isLoading: examsLoading,
+    error: examsError,
+    addExam,
+    setScore,
+    removeExam,
+  } = useExams();
   const { isOnline } = useIsOnline();
-  const userId = useAuthStore((s) => s.userId);
   const [gauge] = useState(() => new Animated.Value(0));
-  const [frozenValues, setFrozenValues] = useState<StatValues | null>(null);
-  const snapshotRef = useRef<{ userId: string; level: number } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDayDate, setSelectedDayDate] = useState<string | null>(null);
   const [cachedInsight, setCachedInsight] = useState<SageResponse | null>(null);
@@ -192,55 +167,30 @@ export default function StatsScreen() {
     outputRange: ["0%", "100%"],
   });
 
-  // Freeze stat values for the current level so STR/END stay put between
-  // daily quests and only change when the player levels up.
-  useEffect(() => {
-    if (!data || !userId) return;
-    if (
-      snapshotRef.current?.userId === userId &&
-      snapshotRef.current.level === levelNum
-    ) {
-      return;
-    }
-
-    let cancelled = false;
-    void (async () => {
-      const key = statSnapshotKey(userId);
-      const stored = await storage.get<StatSnapshot>(key);
-      if (cancelled) return;
-
-      if (isStatSnapshot(stored) && stored.level === levelNum) {
-        snapshotRef.current = { userId, level: levelNum };
-        setFrozenValues(stored.values);
-        return;
-      }
-
-      const values = statValuesFromCategories(data.categories);
-      snapshotRef.current = { userId, level: levelNum };
-      setFrozenValues(values);
-      await storage.set(key, { level: levelNum, values });
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [data, levelNum, userId]);
-
-  const categories = useMemo(() => data?.categories ?? [], [data?.categories]);
   const history = useMemo(() => data?.history ?? [], [data?.history]);
+  const completedDays = data?.completedDays ?? 0;
 
   const statRows = useMemo(() => {
     const todayDay = getTodayHistoryDay(history);
+    const levelStats = statValuesForLevel(levelNum);
+    const values: Record<DisplayStatKey, number> = {
+      STR: levelStats.STR,
+      END: levelStats.END,
+      INT: intStatForExp(totalIntExp(exams)),
+      WILL: willStatForCompletedDays(completedDays),
+    };
     const rows = STATS.map((def) => {
-      const liveValue = sumCategoryExp(categories, def.categories);
-      const value = frozenValues?.[def.key] ?? liveValue;
-      const todayChange = todayDay ? statExpFromHistoryDay(todayDay, def.categories) : 0;
+      const value = values[def.key];
+      const todayChange =
+        def.categories.length > 0 && todayDay
+          ? statExpFromHistoryDay(todayDay, def.categories)
+          : 0;
       return { ...def, value, todayChange, rank: getRank(value) };
     });
     const max = Math.max(...rows.map((r) => r.value), 0.0001);
     const minValue = Math.min(...rows.map((r) => r.value));
     return { rows, max, minValue };
-  }, [categories, frozenValues, history]);
+  }, [completedDays, exams, history, levelNum]);
 
   const historyStats = useMemo(() => {
     const maxDailyExp = Math.max(...history.map((h) => Number(h.exp)), 0.0001);
@@ -423,6 +373,15 @@ export default function StatsScreen() {
             );
           })}
         </SystemWindow>
+
+        <ExamsCard
+          exams={exams}
+          isLoading={examsLoading}
+          error={examsError}
+          onAdd={addExam}
+          onScore={setScore}
+          onRemove={removeExam}
+        />
 
         <Text variant="heading" style={styles.section}>History (last 14 days)</Text>
         {isUnlocked("statsHistory", levelNum) ? (
