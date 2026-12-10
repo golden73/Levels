@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAuthStore } from "../../auth/store/auth.store";
 import { statsApi } from "../../stats/api/stats.api";
 import { askSage } from "../api/sage.api";
 import { savePendingQuestTargets } from "../storage";
@@ -9,6 +10,8 @@ export interface SageMessage {
   role: "user" | "sage";
   text: string;
   suggestion?: SageSuggestion | null;
+  /** Provider that answered, when known. */
+  provider?: string;
 }
 
 function makeId() {
@@ -32,7 +35,7 @@ export function useSage() {
   const loadContext = useCallback(async (): Promise<SageGameContext> => {
     const stats = await statsApi.getStats();
     return {
-      username: "Hunter",
+      username: useAuthStore.getState().username ?? "Hunter",
       level: stats.level.level,
       xpPercent: Number(stats.level.xp_percent),
       totalExp: stats.totalExp,
@@ -42,7 +45,7 @@ export function useSage() {
     };
   }, []);
 
-  const loadDailyInsight = useCallback(async () => {
+  const loadDailyInsight = useCallback(async (force = false) => {
     setIsInsightLoading(true);
     try {
       const context = await loadContext();
@@ -50,6 +53,7 @@ export function useSage() {
         message: "daily insight",
         kind: "daily_insight",
         context,
+        force,
       });
       setInsight(res);
     } catch (e) {
@@ -83,6 +87,7 @@ export function useSage() {
             role: "sage",
             text: res.reply,
             suggestion: res.suggestion ?? null,
+            provider: res.provider,
           },
         ]);
       } catch (e) {

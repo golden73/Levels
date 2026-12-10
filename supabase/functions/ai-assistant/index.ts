@@ -27,28 +27,28 @@ const PROVIDERS: ProviderConfig[] = [
     name: "gemini",
     url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
     key: Deno.env.get("GEMINI_API_KEY"),
-    model: "gemini-3.5-flash-lite",
+    model: Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite",
     adapter: "openai",
   },
   {
     name: "groq",
     url: "https://api.groq.com/openai/v1/chat/completions",
     key: Deno.env.get("GROQ_API_KEY"),
-    model: "openai/gpt-oss-120b",
+    model: Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-120b",
     adapter: "openai",
   },
   {
     name: "openrouter",
     url: "https://openrouter.ai/api/v1/chat/completions",
     key: Deno.env.get("OPENROUTER_API_KEY"),
-    model: "google/gemma-4-31b-it:free", // must end in :free
+    model: Deno.env.get("OPENROUTER_MODEL") ?? "google/gemma-4-31b-it:free",
     adapter: "openai",
   },
   {
     name: "anthropic",
     url: "https://api.anthropic.com/v1/messages",
     key: Deno.env.get("ANTHROPIC_API_KEY"),
-    model: "claude-haiku-5-5", // verify current free model before deploy
+    model: Deno.env.get("ANTHROPIC_MODEL") ?? "claude-haiku-5-5",
     adapter: "anthropic",
   },
 ];
@@ -119,12 +119,16 @@ function clampSuggestion(raw: any): Suggestion | null {
   if (!raw || raw.type !== "daily_plan") return null;
   const qtRaw =
     raw.questTargets && typeof raw.questTargets === "object" ? raw.questTargets : {};
-  const questTargets: QuestTargets = {
-    pushups: clampInt(qtRaw.pushups, 0, 500, 0),
-    situps: clampInt(qtRaw.situps, 0, 500, 0),
-    squats: clampInt(qtRaw.squats, 0, 500, 0),
-    steps: clampInt(qtRaw.steps, 0, 50000, 0),
-  };
+  const questTargets: QuestTargets = {};
+  const pushups = clampInt(qtRaw.pushups, 0, 500, 0);
+  const situps = clampInt(qtRaw.situps, 0, 500, 0);
+  const squats = clampInt(qtRaw.squats, 0, 500, 0);
+  const steps = clampInt(qtRaw.steps, 0, 50000, 0);
+  if (pushups > 0) questTargets.pushups = pushups;
+  if (situps > 0) questTargets.situps = situps;
+  if (squats > 0) questTargets.squats = squats;
+  if (steps > 0) questTargets.steps = steps;
+
   const difficulty = ["easier", "same", "harder"].includes(raw.difficulty)
     ? raw.difficulty
     : undefined;
@@ -132,7 +136,8 @@ function clampSuggestion(raw: any): Suggestion | null {
     type: "daily_plan",
     title: clampString(raw.title, 80, "Suggested Plan"),
     summary: clampString(raw.summary, MAX_SUMMARY_LENGTH, "Personalized daily plan."),
-    questTargets,
+    questTargets:
+      Object.keys(questTargets).length > 0 ? questTargets : undefined,
     difficulty,
   };
 }
@@ -319,9 +324,10 @@ Deno.serve(async (req) => {
     const message = clampString(body?.message, MAX_MESSAGE_LENGTH, "").trim() || "Hello";
     const context = clampContext(body?.context ?? {});
     const today = new Date().toISOString().slice(0, 10);
+    const force = body?.force === true;
 
-    // Daily insight cache (preserved): return cached insight if available
-    if (kind === "daily_insight") {
+    // Daily insight cache: return the cached insight unless a refresh is asked for.
+    if (kind === "daily_insight" && !force) {
       const { data: cached } = await supabase
         .from("ai_insight_cache")
         .select("response")
@@ -331,7 +337,11 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (cached?.response) {
-        return json(clampResponse(cached.response));
+        const cachedProvider =
+          typeof cached.response?.provider === "string"
+            ? cached.response.provider
+            : undefined;
+        return json(clampResponse(cached.response, cachedProvider));
       }
     }
 
