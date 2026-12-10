@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -13,6 +15,10 @@ import { Button } from "../../shared/components/ui/Button";
 import { Text } from "../../shared/components/ui/Text";
 import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
 import { useIsOnline } from "../../shared/hooks/useIsOnline";
+import {
+  ACCOUNT_DELETION_URL,
+  PRIVACY_POLICY_URL,
+} from "../../config/links";
 import { useAuthStore } from "../../features/auth";
 import { AppUpdateCard, QuestTargetsCard } from "../../features/profile";
 import {
@@ -25,9 +31,11 @@ export default function ProfileScreen() {
   const username = useAuthStore((s) => s.username);
   const isProfileCached = useAuthStore((s) => s.isProfileCached);
   const logout = useAuthStore((s) => s.logout);
+  const deleteAccount = useAuthStore((s) => s.deleteAccount);
   const { isOnline } = useIsOnline();
   const [remindersEnabled, setRemindersEnabled] = useState(false);
   const [loadingReminder, setLoadingReminder] = useState(true);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const reminderRequestRef = useRef(0);
 
   useEffect(() => {
@@ -61,6 +69,48 @@ export default function ProfileScreen() {
       setRemindersEnabled(!value);
       Alert.alert("Couldn't update reminder", "Please try again.");
     }
+  };
+
+  const runDeleteAccount = async () => {
+    setDeletingAccount(true);
+    const ok = await deleteAccount();
+    setDeletingAccount(false);
+    if (!ok) {
+      Alert.alert(
+        "Couldn't delete account",
+        useAuthStore.getState().error ?? "Please try again.",
+      );
+    }
+  };
+
+  const confirmDeleteAccount = () => {
+    Alert.alert(
+      "Are you absolutely sure?",
+      "There is no undo. Your account, progress, items, and exam records will be permanently deleted.",
+      [
+        { text: "Keep account", style: "cancel" },
+        {
+          text: "Delete forever",
+          style: "destructive",
+          onPress: () => void runDeleteAccount(),
+        },
+      ],
+    );
+  };
+
+  const requestDeleteAccount = () => {
+    Alert.alert(
+      "Delete account?",
+      "This permanently deletes your hunter, quest history, items, and exam records.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Continue",
+          style: "destructive",
+          onPress: confirmDeleteAccount,
+        },
+      ],
+    );
   };
 
   return (
@@ -121,6 +171,45 @@ export default function ProfileScreen() {
           <AppUpdateCard />
 
           <Button title="Log Out" onPress={() => void logout()} />
+
+          <View style={styles.card}>
+            <Text style={styles.label}>Legal</Text>
+            <Pressable
+              onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)}
+              hitSlop={6}
+              accessibilityRole="link"
+            >
+              <Text style={styles.link}>Privacy Policy</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void Linking.openURL(ACCOUNT_DELETION_URL)}
+              hitSlop={6}
+              accessibilityRole="link"
+            >
+              <Text style={styles.link}>Account Deletion</Text>
+            </Pressable>
+          </View>
+
+          <View style={[styles.card, styles.dangerCard]}>
+            <Text style={styles.dangerTitle}>Danger Zone</Text>
+            <Text style={styles.rowSub}>
+              Permanently delete your account, progress, items, and exam records.
+              This cannot be undone.
+            </Text>
+            <Button
+              title="Delete Account"
+              variant="danger"
+              loading={deletingAccount}
+              disabled={isOnline !== true}
+              onPress={requestDeleteAccount}
+              style={styles.dangerButton}
+            />
+            {isOnline === false ? (
+              <Text style={styles.dangerHint}>
+                Connect to the internet to delete your account.
+              </Text>
+            ) : null}
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
@@ -145,6 +234,25 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   value: { color: colors.gold, ...typography.heading },
+  link: {
+    color: colors.systemBlue,
+    paddingVertical: spacing.xs,
+  },
+  dangerCard: {
+    borderWidth: 1,
+    borderColor: "rgba(255,107,107,0.4)",
+  },
+  dangerTitle: {
+    color: colors.danger,
+    fontWeight: "700",
+    marginBottom: spacing.xs,
+  },
+  dangerButton: { marginBottom: 0 },
+  dangerHint: {
+    color: colors.textMuted,
+    ...typography.small,
+    marginTop: spacing.xs,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",

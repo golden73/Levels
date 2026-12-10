@@ -50,6 +50,20 @@ export const authApi = {
     await supabase.auth.signOut();
   },
 
+  /** Clears the local session without calling the server (used after deletion). */
+  async logoutLocal() {
+    await supabase.auth.signOut({ scope: "local" });
+  },
+
+  /** Deletes the signed-in account and all cascaded rows via the Edge Function. */
+  async deleteAccount() {
+    const { data, error } = await supabase.functions.invoke("delete-account");
+    if (error) throw new Error("Could not delete account. Please try again.");
+    if (!data || data.deleted !== true) {
+      throw new Error("Could not delete account. Please try again.");
+    }
+  },
+
   /** Fetches the profile row (username etc.) for the signed-in user. */
   async getProfile(userId: string) {
     const { data, error } = await supabase
