@@ -2,12 +2,25 @@ node_modules/
 .expo/
 dist/
 web-build/
+coverage/
 *.log
-.env
-.env.local
+*.tsbuildinfo
+
+# Secrets — only the placeholder template is tracked
+.env*
+!.env.example
 *.jks
 *.p8
 *.p12
 *.mobileprovision
+
+# Generated native projects (Expo CNG)
 ios/
 android/
+
+# Local Supabase CLI state
+supabase/.temp/
+
+# OS noise
+.DS_Store
+Thumbs.db

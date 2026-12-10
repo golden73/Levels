@@ -12,7 +12,7 @@ import { colors } from "../../../theme";
 
 interface ButtonProps extends Omit<PressableProps, "style"> {
   title: string;
-  variant?: "primary" | "ghost";
+  variant?: "primary" | "ghost" | "danger";
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
@@ -31,7 +31,11 @@ export function Button({
     <Pressable
       style={({ pressed }) => [
         styles.base,
-        variant === "primary" ? styles.primary : styles.ghost,
+        variant === "primary"
+          ? styles.primary
+          : variant === "danger"
+            ? styles.danger
+            : styles.ghost,
         (disabled || loading) && styles.disabled,
         pressed && styles.pressed,
         style,
@@ -40,7 +44,9 @@ export function Button({
       {...rest}
     >
       {loading ? (
-        <ActivityIndicator color={colors.background} />
+        <ActivityIndicator
+          color={variant === "ghost" ? colors.gold : colors.background}
+        />
       ) : (
         <Text
           style={[
@@ -71,6 +77,9 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
     borderWidth: 1,
     borderColor: colors.gold,
+  },
+  danger: {
+    backgroundColor: colors.danger,
   },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.8 },

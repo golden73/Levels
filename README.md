@@ -36,7 +36,7 @@ supabase/
 ## Getting Started
 
 ### Prerequisites
-- Node.js 20+
+- Node.js **22.13+** (pinned in `.nvmrc`; Expo SDK 58 does not support older releases)
 - Expo Go app on your phone (or an Android emulator)
 
 ### 1. Install
@@ -95,10 +95,45 @@ Scan the QR code with Expo Go (Android) or press `a` for an emulator.
 
 | Command | Description |
 |---|---|
-| `npx expo start` | Start the dev server |
-| `npx tsc --noEmit` | Typecheck |
-| `npx expo lint` | Lint |
+| `npm start` | Start the dev server (`npx expo start`) |
+| `npm run typecheck` | Typecheck (`tsc --noEmit`) |
+| `npm run lint` | Lint (`expo lint`) |
+| `npm test` | Run the Vitest suite |
 | `npx expo-doctor` | Diagnose project issues |
+
+CI runs typecheck, lint, and tests on every pull request and on `main`. If your local Node is older than 22.13, upgrade before running the checks (`.nvmrc` is provided for nvm/fnm users).
+
+## Release Checklist
+
+### One-time setup
+- Node.js **22.13+** and the Supabase CLI linked to the project.
+- Deploy the account-deletion function (requires the project's service-role secret, which Supabase injects automatically):
+  ```bash
+  supabase functions deploy delete-account
+  ```
+- Publish the legal pages with **GitHub → Settings → Pages → Deploy from a branch → `main` / `docs`**. Expected URLs:
+  - `https://golden73.github.io/Levels/privacy.html`
+  - `https://golden73.github.io/Levels/account-deletion.html`
+- In Play Console, set the privacy policy URL and account-deletion URL, complete Data safety, and add store assets.
+
+### Build and submit
+```bash
+# Internal APK for device testing
+npx eas-cli@latest build --profile preview --platform android
+
+# Play Store bundle
+npx eas-cli@latest build --profile production --platform android
+npx eas-cli@latest submit --profile production --platform android
+```
+
+These commands are documented only — do not run a build or submit without explicit approval.
+
+### Before release
+- [ ] `npm run typecheck`, `npm run lint`, and `npm test` pass
+- [ ] CI is green on `main`
+- [ ] Delete a throwaway account and confirm the auth user and all rows are gone
+- [ ] Privacy and account-deletion URLs load publicly
+- [ ] Version code is incremented by EAS remote versioning
 
 ## Roadmap
 

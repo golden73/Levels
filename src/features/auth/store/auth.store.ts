@@ -1,10 +1,13 @@
 import { create } from "zustand";
+import { setDailyQuestReminderEnabled } from "../../../services/notifications/notifications";
 import {
   offlineKey,
   readOfflineCache,
   writeOfflineCache,
 } from "../../../shared/utils/offlineCache";
+import { useQuestSettingsStore } from "../../level/store/questSettings.store";
 import { authApi } from "../api/auth.api";
+import { clearLocalUserData } from "../localData";
 
 interface CachedProfile {
   username: string;
@@ -26,11 +29,12 @@ interface AuthState {
   login: (identifier: string, password: string) => Promise<boolean>;
   register: (email: string, password: string, username: string) => Promise<boolean>;
   logout: () => Promise<void>;
+  deleteAccount: () => Promise<boolean>;
   loadProfile: (userId: string) => Promise<void>;
   clearError: () => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   userId: null,
   username: null,
   isProfileCached: false,
@@ -75,6 +79,36 @@ export const useAuthStore = create<AuthState>((set) => ({
   async logout() {
     await authApi.logout();
     set({ userId: null, username: null, isProfileCached: false, error: null });
+  },
+
+  async deleteAccount() {
+    const userId = get().userId;
+    set({ isLoading: true, error: null });
+    try {
+      await authApi.deleteAccount();
+      await authApi.logoutLocal().catch(() => {
+        // The server account is gone; a stale local session must not block deletion.
+      });
+      await setDailyQuestReminderEnabled(false).catch(() => {
+        // The reminder is a local preference; never fail deletion over it.
+      });
+      if (userId) await clearLocalUserData(userId);
+      useQuestSettingsStore.getState().resetTargets();
+      set({
+        userId: null,
+        username: null,
+        isProfileCached: false,
+        isLoading: false,
+        error: null,
+      });
+      return true;
+    } catch (e) {
+      set({
+        isLoading: false,
+        error: e instanceof Error ? e.message : "Could not delete account",
+      });
+      return false;
+    }
   },
 
   async loadProfile(userId) {
