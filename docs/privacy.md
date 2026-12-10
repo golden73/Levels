@@ -55,7 +55,7 @@ These providers process data under their own terms and privacy policies. Only th
 ## Retention
 
 - Account and gameplay data are kept until you delete your account.
-- AI usage counters reset daily; cached daily insights expire by date.
+- AI usage counters reset daily; daily insights are cached per calendar day.
 - After deletion, data is removed from the production database. Encrypted backups may retain copies for a limited period (typically up to 30 days) before rotating out.
 
 ## Security
