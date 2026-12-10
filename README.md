@@ -61,9 +61,11 @@ Run the SQL migrations in **Supabase Dashboard → SQL Editor** in order:
 - [`supabase/migrations/0005_ai_usage.sql`](supabase/migrations/0005_ai_usage.sql) — per-user daily AI usage cap
 - [`supabase/migrations/0006_rename_run_to_steps.sql`](supabase/migrations/0006_rename_run_to_steps.sql) — renames the run quest to steps (values unchanged)
 - [`supabase/migrations/0007_username_login.sql`](supabase/migrations/0007_username_login.sql) — resolves usernames to emails for login
+- [`supabase/migrations/0008_daily_quest_lock.sql`](supabase/migrations/0008_daily_quest_lock.sql) — atomic once-per-day quest completion RPC
+- [`supabase/migrations/0009_exams.sql`](supabase/migrations/0009_exams.sql) — exam results table (INT track)
 
 ### 4. Configure AI / Great Sage (optional, free providers with fallback)
-The app uses a mock Sage by default in the current client until you configure and enable the Edge Function flow as needed. To enable the real multi-provider Edge Function:
+The app talks to the `ai-assistant` Edge Function. If the function is unavailable the client falls back to a local mock and labels the reply **LOCAL FALLBACK**; live replies show **LIVE · <provider>**. To enable the real multi-provider flow:
 ```bash
 # Set one or more provider secrets (function skips providers without keys)
 supabase secrets set GEMINI_API_KEY=... GROQ_API_KEY=... OPENROUTER_API_KEY=...
@@ -71,9 +73,10 @@ supabase secrets set GEMINI_API_KEY=... GROQ_API_KEY=... OPENROUTER_API_KEY=...
 # Deploy the function
 supabase functions deploy ai-assistant
 ```
-- Apply migration `0005` (and `0004` if not already applied) in Supabase SQL Editor.
-- Provider/model names in `supabase/functions/ai-assistant/index.ts` are placeholders marked **“verify current free model before deploy”**. Confirm current free-tier model IDs before deploying.
+- Apply migrations `0004` and `0005` in Supabase SQL Editor (server-side insight cache + daily usage cap).
+- Default models live in `supabase/functions/ai-assistant/index.ts`. Override any of them without editing code via `GEMINI_MODEL`, `GROQ_MODEL`, `OPENROUTER_MODEL`, or `ANTHROPIC_MODEL` secrets.
 - Anthropic (`ANTHROPIC_API_KEY`) is supported as an optional last-resort provider if configured. Do not hardcode keys in the app.
+- Failed requests are not cached, so the next load retries the live function. The daily insight card has a **REFRESH** action that bypasses both local and server caches.
 
 ### 5. Run
 ```bash
@@ -104,6 +107,8 @@ Scan the QR code with Expo Go (Android) or press `a` for an emulator.
 - [x] Stats screen — history + charts
 - [x] Daily quest reminders (local notifications)
 - [x] Items screen (shop, inventory, gold)
+- [x] Great Sage — live multi-provider Edge Function with labelled local fallback
+- [x] Exam-driven INT track + WILL consistency stat
 - [ ] Signed APK / Play Store release
 
 ## License

@@ -23,6 +23,9 @@ export const sageResponseSchema = z
   .object({
     reply: z.string().min(1).max(4000),
     suggestion: sageSuggestionSchema.nullable().optional(),
+    /** Which provider answered: "gemini" | "groq" | "openrouter" | "anthropic"
+     *  for live replies, or "local" for the built-in fallback. */
+    provider: z.string().min(1).max(40).optional(),
   })
   .strict();
 

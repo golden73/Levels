@@ -16,7 +16,21 @@ import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
 import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useSage } from "../../features/ai/hooks/useSage";
 import type { SageSuggestion } from "../../features/ai/schemas";
-import { colors, spacing, typography } from "../../theme";
+import { colors, fonts, spacing, typography } from "../../theme";
+
+function ProviderBadge({ provider }: { provider?: string }) {
+  if (!provider) return null;
+  const live = provider !== "local";
+  const color = live ? colors.success : colors.warning;
+  return (
+    <View style={styles.providerBadge}>
+      <View style={[styles.providerDot, { backgroundColor: color }]} />
+      <Text style={[styles.providerText, { color }]}>
+        {live ? `LIVE · ${provider.toUpperCase()}` : "LOCAL FALLBACK"}
+      </Text>
+    </View>
+  );
+}
 
 function SuggestionCard({
   suggestion,
@@ -61,6 +75,7 @@ export default function SageScreen() {
     error,
     quickReplies,
     sendMessage,
+    loadDailyInsight,
     applySuggestion,
   } = useSage();
   const { isOnline } = useIsOnline();
@@ -120,7 +135,26 @@ export default function SageScreen() {
           </Text>
 
           <View style={styles.insightCard}>
-            <Text style={styles.insightLabel}>DAILY INSIGHT</Text>
+            <View style={styles.insightHeader}>
+              <Text style={styles.insightLabel}>DAILY INSIGHT</Text>
+              <View style={styles.insightHeaderRight}>
+                <ProviderBadge provider={insight?.provider} />
+                <Pressable
+                  onPress={() => void loadDailyInsight(true)}
+                  disabled={isInsightLoading || isOnline !== true}
+                  hitSlop={8}
+                >
+                  <Text
+                    style={[
+                      styles.refresh,
+                      (isInsightLoading || isOnline !== true) && styles.refreshDisabled,
+                    ]}
+                  >
+                    {isInsightLoading ? "…" : "REFRESH"}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
             {isInsightLoading ? (
               <Text style={styles.muted}>Analyzing your progress...</Text>
             ) : (
@@ -154,6 +188,11 @@ export default function SageScreen() {
                   >
                     {msg.text}
                   </Text>
+                  {msg.role === "sage" && msg.provider ? (
+                    <View style={styles.messageProvider}>
+                      <ProviderBadge provider={msg.provider} />
+                    </View>
+                  ) : null}
                 </View>
                 {msg.role === "sage" && msg.suggestion ? (
                   <SuggestionCard
@@ -230,12 +269,41 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(0,212,255,0.25)",
   },
+  insightHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.xs,
+  },
+  insightHeaderRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
   insightLabel: {
     color: colors.systemBlue,
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 1.5,
-    marginBottom: spacing.xs,
+  },
+  refresh: {
+    color: colors.systemBlue,
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    letterSpacing: 1,
+  },
+  refreshDisabled: { opacity: 0.4 },
+  messageProvider: { marginTop: spacing.xs },
+  providerBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  providerDot: { width: 5, height: 5, borderRadius: 3 },
+  providerText: {
+    fontFamily: fonts.mono,
+    fontSize: 9,
+    letterSpacing: 0.8,
   },
   insightText: { color: colors.text, ...typography.body, lineHeight: 20 },
   muted: { color: colors.textMuted, ...typography.small },

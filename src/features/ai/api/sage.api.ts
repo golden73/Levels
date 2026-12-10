@@ -9,7 +9,8 @@ import {
   type SageSuggestion,
 } from "../schemas";
 
-const DAILY_INSIGHT_KEY_PREFIX = "sage.dailyInsight";
+// Bumped when the response shape changes so old cached fallbacks are ignored.
+const DAILY_INSIGHT_KEY_PREFIX = "sage.dailyInsight.v2";
 
 function todayKey() {
   return getLocalDateKey();
@@ -139,17 +140,24 @@ function getMockResponse(
   message: string,
   context: SageGameContext,
 ): SageResponse {
-  if (kind === "daily_insight") return buildDailyInsight(context);
-  if (kind === "task_suggestion") return buildTaskSuggestion(context);
-  return buildChatReply(message, context);
+  const base =
+    kind === "daily_insight"
+      ? buildDailyInsight(context)
+      : kind === "task_suggestion"
+        ? buildTaskSuggestion(context)
+        : buildChatReply(message, context);
+  // Tag fallbacks so the UI can show that this was not a live AI reply.
+  return { ...base, provider: "local" };
 }
 
 export async function askSage(params: {
   message: string;
   kind: SageRequestKind;
   context: SageGameContext;
+  /** Bypass both the local and server-side daily insight cache. */
+  force?: boolean;
 }): Promise<SageResponse> {
-  const { message, kind, context } = params;
+  const { message, kind, context, force = false } = params;
   const resting: SageResponse = {
     reply: "Sage is resting. Try again in a moment.",
     suggestion: null,
@@ -158,16 +166,18 @@ export async function askSage(params: {
   let cacheKey: string | null = null;
   if (kind === "daily_insight") {
     cacheKey = `${DAILY_INSIGHT_KEY_PREFIX}:${todayKey()}`;
-    const cached = await storage.get<SageResponse>(cacheKey);
-    if (cached) {
-      const parsed = sageResponseSchema.safeParse(cached);
-      if (parsed.success) return parsed.data;
+    if (!force) {
+      const cached = await storage.get<SageResponse>(cacheKey);
+      if (cached) {
+        const parsed = sageResponseSchema.safeParse(cached);
+        if (parsed.success) return parsed.data;
+      }
     }
   }
 
   try {
     const { data, error } = await supabase.functions.invoke("ai-assistant", {
-      body: { message, kind, context },
+      body: { message, kind, context, force },
     });
 
     let status: number | undefined;
@@ -195,7 +205,7 @@ export async function askSage(params: {
     // Other call errors -> fallback to existing mock
     if (error) {
       const mock = sageResponseSchema.parse(getMockResponse(kind, message, context));
-      if (cacheKey) await storage.set(cacheKey, mock);
+      // Do not cache fallbacks so the next load can retry the live function.
       return mock;
     }
 
@@ -203,7 +213,7 @@ export async function askSage(params: {
     if (!parsed.success) {
       // Validation failed -> fallback to existing mock
       const mock = sageResponseSchema.parse(getMockResponse(kind, message, context));
-      if (cacheKey) await storage.set(cacheKey, mock);
+      // Do not cache fallbacks so the next load can retry the live function.
       return mock;
     }
 
@@ -214,7 +224,7 @@ export async function askSage(params: {
   } catch {
     // Network/unexpected errors -> fallback to existing mock (no raw errors)
     const mock = sageResponseSchema.parse(getMockResponse(kind, message, context));
-    if (cacheKey) await storage.set(cacheKey, mock);
+    // Do not cache fallbacks so the next load can retry the live function.
     return mock;
   }
 }
