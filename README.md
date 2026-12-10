@@ -36,7 +36,7 @@ supabase/
 ## Getting Started
 
 ### Prerequisites
-- Node.js 20+
+- Node.js **22.13+** (pinned in `.nvmrc`; Expo SDK 58 does not support older releases)
 - Expo Go app on your phone (or an Android emulator)
 
 ### 1. Install
@@ -95,10 +95,13 @@ Scan the QR code with Expo Go (Android) or press `a` for an emulator.
 
 | Command | Description |
 |---|---|
-| `npx expo start` | Start the dev server |
-| `npx tsc --noEmit` | Typecheck |
-| `npx expo lint` | Lint |
+| `npm start` | Start the dev server (`npx expo start`) |
+| `npm run typecheck` | Typecheck (`tsc --noEmit`) |
+| `npm run lint` | Lint (`expo lint`) |
+| `npm test` | Run the Vitest suite |
 | `npx expo-doctor` | Diagnose project issues |
+
+CI runs typecheck, lint, and tests on every pull request and on `main`. If your local Node is older than 22.13, upgrade before running the checks (`.nvmrc` is provided for nvm/fnm users).
 
 ## Roadmap
 
