@@ -20,7 +20,11 @@ import {
   PRIVACY_POLICY_URL,
 } from "../../config/links";
 import { useAuthStore } from "../../features/auth";
-import { AppUpdateCard, QuestTargetsCard } from "../../features/profile";
+import {
+  AppUpdateCard,
+  HunterCosmeticsCard,
+  QuestTargetsCard,
+} from "../../features/profile";
 import {
   getDailyQuestReminderEnabled,
   setDailyQuestReminderEnabled,
@@ -147,6 +151,8 @@ export default function ProfileScreen() {
             <Text style={styles.label}>Hunter</Text>
             <Text style={styles.value}>{username ?? "Player"}</Text>
           </View>
+
+          <HunterCosmeticsCard />
 
           <View style={styles.card}>
             <View style={styles.row}>

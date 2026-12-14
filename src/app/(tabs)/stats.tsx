@@ -20,6 +20,7 @@ import {
   statValuesForLevel,
   willStatForCompletedDays,
 } from "../../features/stats";
+import { getHunterTitle } from "../../features/profile";
 import {
   ExamsCard,
   intStatForExp,
@@ -267,6 +268,12 @@ export default function StatsScreen() {
 
   const { level, totalExp } = data;
   const showSageInsight = isUnlocked("sageInsight", levelNum) && !!cachedInsight?.reply;
+  const hunterTitle = getHunterTitle({
+    level: levelNum,
+    completedDays,
+    currentStreak: data.streak.current,
+    bestStreak: data.streak.best,
+  });
 
   return (
     <Screen>
@@ -307,6 +314,7 @@ export default function StatsScreen() {
             <View style={styles.rankLeft}>
               <Text style={styles.windowLabel}>Rank report</Text>
               <Text style={styles.levelBig}>Level {Number(level.level)}</Text>
+              <Text style={styles.hunterTitle}>{hunterTitle.name}</Text>
             </View>
             <View style={styles.rankRight} />
           </View>
@@ -523,6 +531,14 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: "800",
     marginTop: spacing.xs,
+  },
+  hunterTitle: {
+    color: colors.system.text,
+    fontFamily: fonts.mono,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    marginTop: 4,
   },
   gaugeBg: {
     height: 10,
