@@ -1,11 +1,12 @@
 import { z } from "zod";
 
 export const loginSchema = z.object({
-  identifier: z
+  email: z
     .string()
     .trim()
-    .min(1, "Username or email is required")
-    .max(100, "Too long"),
+    .min(1, "Email is required")
+    .email("Enter a valid email")
+    .max(254, "Too long"),
   password: z.string().min(1, "Password is required"),
 });
 

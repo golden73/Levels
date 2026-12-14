@@ -6,6 +6,7 @@ import {
   writeOfflineCache,
 } from "../../../shared/utils/offlineCache";
 import { isOnlineNow } from "../../../shared/utils/network";
+import { reportError } from "../../../services/reporting/reportError";
 import { useQuestSettingsStore } from "../../level/store/questSettings.store";
 import { itemsApi, type ItemsState } from "../api/items.api";
 
@@ -54,6 +55,7 @@ export function useItems() {
               : "Failed to load items"
             : "You're offline and no saved items are available yet.",
         );
+        if (online) void reportError("items.refresh", e);
       }
     } finally {
       setIsLoading(false);
