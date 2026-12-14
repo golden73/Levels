@@ -129,6 +129,7 @@ npx eas-cli@latest submit --profile production --platform android
 These commands are documented only — do not run a build or submit without explicit approval.
 
 ### Before release
+- [ ] Apply `supabase/migrations/0011_m2_rest_days.sql` in Supabase (weekend rules + shop RPC)
 - [ ] `npm run typecheck`, `npm run lint`, and `npm test` pass
 - [ ] CI is green on `main`
 - [ ] Delete a throwaway account and confirm the auth user and all rows are gone
@@ -144,6 +145,9 @@ These commands are documented only — do not run a build or submit without expl
 - [x] Items screen (shop, inventory, gold)
 - [x] Great Sage — live multi-provider Edge Function with labelled local fallback
 - [x] Exam-driven INT track + WILL consistency stat
+- [x] Launch hardening: email-only login, RLS write lockdown, error reporting
+- [x] Fixed weekend rhythm: Saturday 50% targets/half reward, Sunday full rest
+- [x] Streak v1, first-run target onboarding, offline quest queue, Sage v2 context
 - [ ] Signed APK / Play Store release
 
 ## License

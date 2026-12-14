@@ -18,8 +18,13 @@ export type { QuestKey, QuestTargets } from "../questTargets";
 interface QuestSettingsState {
   hydrated: boolean;
   targets: QuestTargets;
+  /** Default true so existing players are not forced through first-run setup. */
+  onboardingComplete: boolean;
   setTarget: (key: QuestKey, value: number) => void;
+  setTargets: (targets: QuestTargets) => void;
   resetTargets: () => void;
+  beginOnboarding: () => void;
+  completeOnboarding: () => void;
 }
 
 /** Clamps every stored key, falling back to defaults when malformed. */
@@ -37,11 +42,19 @@ function sanitizeTargets(persisted: unknown): QuestTargets {
   return targets;
 }
 
+function sanitizeOnboarding(persisted: unknown): boolean {
+  const stored = persisted as { onboardingComplete?: unknown } | null;
+  return typeof stored?.onboardingComplete === "boolean"
+    ? stored.onboardingComplete
+    : true;
+}
+
 export const useQuestSettingsStore = create<QuestSettingsState>()(
   persist(
     (set) => ({
       hydrated: false,
       targets: { ...DEFAULT_QUEST_TARGETS },
+      onboardingComplete: true,
       setTarget: (key, value) =>
         set((state) => ({
           targets: {
@@ -49,15 +62,30 @@ export const useQuestSettingsStore = create<QuestSettingsState>()(
             [key]: clampQuestTarget(key, value),
           },
         })),
+      setTargets: (targets) =>
+        set((state) => ({
+          targets: Object.fromEntries(
+            QUEST_TARGET_KEYS.map((key) => [
+              key,
+              clampQuestTarget(key, targets[key] ?? state.targets[key]),
+            ]),
+          ) as QuestTargets,
+        })),
       resetTargets: () => set({ targets: { ...DEFAULT_QUEST_TARGETS } }),
+      beginOnboarding: () => set({ onboardingComplete: false }),
+      completeOnboarding: () => set({ onboardingComplete: true }),
     }),
     {
       name: "levels.questSettings.v1",
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ targets: state.targets }),
+      partialize: (state) => ({
+        targets: state.targets,
+        onboardingComplete: state.onboardingComplete,
+      }),
       merge: (persisted, current) => ({
         ...current,
         targets: sanitizeTargets(persisted),
+        onboardingComplete: sanitizeOnboarding(persisted),
       }),
       onRehydrateStorage: () => () => {
         useQuestSettingsStore.setState({ hydrated: true });

@@ -1,10 +1,13 @@
 import type { QuestValues } from "./rewards";
 
-export type DailyStatus = "none" | "completed" | "skipped";
+export type DailyStatus = "none" | "pending" | "completed" | "skipped";
 
 export function isDailyStatus(value: unknown): value is DailyStatus {
   return (
-    value === "none" || value === "completed" || value === "skipped"
+    value === "none" ||
+    value === "pending" ||
+    value === "completed" ||
+    value === "skipped"
   );
 }
 

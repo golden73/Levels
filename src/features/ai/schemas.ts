@@ -43,4 +43,9 @@ export interface SageGameContext {
   todayQuestMask: string;
   gold: number;
   recentDailyExp: number[]; // oldest->newest, last up to 14 days
+  currentStreak?: number;
+  bestStreak?: number;
+  restMode?: "normal" | "half" | "rest";
+  /** Saved base targets; Saturday's 50% rule is applied by the UI/server. */
+  todayTargets?: QuestTargets;
 }

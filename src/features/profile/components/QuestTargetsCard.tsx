@@ -2,11 +2,14 @@ import { useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { Button } from "../../../shared/components/ui/Button";
 import { Text } from "../../../shared/components/ui/Text";
+import { getLocalDateKey } from "../../../shared/utils/date";
 import { colors, spacing, typography } from "../../../theme";
 import {
+  canEditQuestTargets,
   clampQuestTarget,
   QUEST_CONFIG,
   QUEST_KEYS,
+  QUEST_TARGET_KEYS,
   useQuestSettingsStore,
   type QuestKey,
   type QuestTargets,
@@ -25,17 +28,43 @@ function toDrafts(targets: QuestTargets): Drafts {
 
 const MAX_TARGET = Math.max(...QUEST_KEYS.map((key) => QUEST_CONFIG[key].max));
 
-export function QuestTargetsCard() {
-  const hydrated = useQuestSettingsStore((s) => s.hydrated);
-  if (!hydrated) return null;
-  return <QuestTargetsEditor />;
+interface QuestTargetsCardProps {
+  /** Onboarding is exempt from the Sunday lock. */
+  mode?: "profile" | "onboarding";
+  onComplete?: () => void;
 }
 
-function QuestTargetsEditor() {
+export function QuestTargetsCard({
+  mode = "profile",
+  onComplete,
+}: QuestTargetsCardProps) {
+  const hydrated = useQuestSettingsStore((s) => s.hydrated);
+  if (!hydrated) return null;
+  return <QuestTargetsEditor mode={mode} onComplete={onComplete} />;
+}
+
+function QuestTargetsEditor({
+  mode,
+  onComplete,
+}: {
+  mode: "profile" | "onboarding";
+  onComplete?: () => void;
+}) {
   const targets = useQuestSettingsStore((s) => s.targets);
+  const onboardingComplete = useQuestSettingsStore((s) => s.onboardingComplete);
   const setTarget = useQuestSettingsStore((s) => s.setTarget);
+  const setTargets = useQuestSettingsStore((s) => s.setTargets);
   const resetTargets = useQuestSettingsStore((s) => s.resetTargets);
+  const completeOnboarding = useQuestSettingsStore((s) => s.completeOnboarding);
   const [drafts, setDrafts] = useState<Drafts>(() => toDrafts(targets));
+
+  const editable =
+    mode === "onboarding" ||
+    canEditQuestTargets({
+      dateKey: getLocalDateKey(),
+      onboardingComplete,
+    });
+  const firstRun = !onboardingComplete;
 
   const commit = (key: QuestKey) => {
     const raw = drafts[key].trim();
@@ -53,14 +82,42 @@ function QuestTargetsEditor() {
     setDrafts((prev) => ({ ...prev, [key]: String(clamped) }));
   };
 
+  const commitAll = () => {
+    const next = {} as QuestTargets;
+    for (const key of QUEST_TARGET_KEYS) {
+      const parsed = parseInt(drafts[key], 10);
+      next[key] = clampQuestTarget(
+        key,
+        Number.isFinite(parsed) ? parsed : targets[key],
+      );
+    }
+    setTargets(next);
+    setDrafts(toDrafts(next));
+    if (firstRun) completeOnboarding();
+    onComplete?.();
+  };
+
   const reset = () => {
     resetTargets();
     setDrafts(toDrafts(useQuestSettingsStore.getState().targets));
   };
 
+  if (!editable) {
+    return (
+      <View style={styles.card}>
+        <Text style={styles.label}>QUEST TARGETS</Text>
+        <Text style={styles.lockedText}>
+          Sunday is a rest day. Targets unlock again on Monday.
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.card}>
-      <Text style={styles.label}>QUEST TARGETS</Text>
+      <Text style={styles.label}>
+        {mode === "onboarding" || firstRun ? "FIRST-TIME SETUP" : "QUEST TARGETS"}
+      </Text>
 
       {QUEST_KEYS.map((key) => {
         const config = QUEST_CONFIG[key];
@@ -91,15 +148,25 @@ function QuestTargetsEditor() {
       })}
 
       <Text style={styles.helper}>
-        Saved on this device. Range 1–{MAX_TARGET} per quest.
+        {mode === "onboarding" || firstRun
+          ? `Set your daily targets. Range 1–${MAX_TARGET} per quest. You can change these later.`
+          : `Saved on this device. Range 1–${MAX_TARGET} per quest.`}
       </Text>
 
-      <Button
-        variant="ghost"
-        title="Reset to Defaults"
-        onPress={reset}
-        style={styles.resetButton}
-      />
+      {mode === "onboarding" || firstRun ? (
+        <Button
+          title={mode === "onboarding" ? "Start Training" : "Finish Setup"}
+          onPress={commitAll}
+          style={styles.resetButton}
+        />
+      ) : (
+        <Button
+          variant="ghost"
+          title="Reset to Defaults"
+          onPress={reset}
+          style={styles.resetButton}
+        />
+      )}
     </View>
   );
 }
@@ -118,6 +185,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginBottom: spacing.sm,
   },
+  lockedText: { color: colors.textMuted, ...typography.small, lineHeight: 18 },
   row: {
     flexDirection: "row",
     alignItems: "center",

@@ -14,6 +14,7 @@ import { Screen } from "../../shared/components/layout/Screen";
 import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
 import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useLogin } from "../../features/auth/hooks/useLogin";
+import { useQuestSettingsStore } from "../../features/level";
 import { colors, spacing } from "../../theme";
 
 export default function LoginScreen() {
@@ -24,7 +25,12 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     const ok = await submit({ email, password });
-    if (ok) router.replace("/(tabs)/today");
+    if (!ok) return;
+    const onboardingComplete =
+      useQuestSettingsStore.getState().onboardingComplete;
+    router.replace(
+      onboardingComplete ? "/(tabs)/today" : "/(auth)/onboarding",
+    );
   };
 
   return (

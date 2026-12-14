@@ -1,6 +1,7 @@
 import { StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "./AuthProvider";
+import { QuestSyncProvider } from "./QuestSyncProvider";
 import { ThemeProvider } from "./ThemeProvider";
 
 /**
@@ -11,7 +12,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <QuestSyncProvider>{children}</QuestSyncProvider>
+        </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

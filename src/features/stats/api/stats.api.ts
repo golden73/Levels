@@ -1,6 +1,11 @@
 import { supabase } from "../../../services/api/supabase";
 import { getLocalDateKey } from "../../../shared/utils/date";
-import { levelApi, type LevelInfo, type ProgressRow } from "../../level/api/level.api";
+import {
+  levelApi,
+  type LevelInfo,
+  type ProgressRow,
+} from "../../level/api/level.api";
+import type { StreakSummary } from "../../level/streak";
 
 export interface CategoryExp {
   key: keyof ProgressRow;
@@ -32,6 +37,7 @@ export interface StatsData {
   history: DailyHistoryEntry[];
   /** Lifetime days where at least one daily quest was completed. */
   completedDays: number;
+  streak: StreakSummary;
 }
 
 function buildCategories(p: ProgressRow): CategoryExp[] {
@@ -129,13 +135,22 @@ export const statsApi = {
     } = await supabase.auth.getSession();
     if (!session?.user) throw new Error("Not signed in");
 
-    const [{ progress, level }, history, completedDays] = await Promise.all([
-      levelApi.getToday(),
-      getHistory(14),
-      getCompletedDayCount(session.user.id),
-    ]);
+    const [{ progress, level, streak }, history, completedDays] =
+      await Promise.all([
+        levelApi.getToday(),
+        getHistory(14),
+        getCompletedDayCount(session.user.id),
+      ]);
     const categories = buildCategories(progress);
     const totalExp = categories.reduce((sum, c) => sum + c.exp, 0);
-    return { progress, level, totalExp, categories, history, completedDays };
+    return {
+      progress,
+      level,
+      streak,
+      totalExp,
+      categories,
+      history,
+      completedDays,
+    };
   },
 };

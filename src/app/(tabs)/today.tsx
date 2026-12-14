@@ -18,10 +18,12 @@ import { SystemAnnouncement } from "../../shared/components/system/SystemAnnounc
 import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
 import { useToday } from "../../features/level/hooks/useToday";
 import {
+  isUnlocked,
   QUEST_CONFIG,
   type DailyStatus,
   type QuestKey,
   type QuestTargets,
+  type RestDayMode,
 } from "../../features/level";
 import { colors, fonts, spacing, typography } from "../../theme";
 import { getLocalDateKey, msUntilNextLocalMidnight } from "../../shared/utils/date";
@@ -51,8 +53,11 @@ function getQuestMeta(key: QuestKey, targets: QuestTargets) {
 function getCompleteTitle(
   isSaving: boolean,
   dailyStatus: DailyStatus,
+  restMode: RestDayMode,
 ): string {
+  if (restMode === "rest") return "SUNDAY REST";
   if (isSaving) return "Saving...";
+  if (dailyStatus === "pending") return "QUEUED FOR SYNC";
   if (dailyStatus === "completed") return "COMPLETED TODAY";
   if (dailyStatus === "skipped") return "SKIPPED TODAY";
   return "COMPLETE QUEST";
@@ -61,11 +66,14 @@ function getCompleteTitle(
 export default function TodayScreen() {
   const {
     quests,
-    targets,
+    displayTargets,
+    restMode,
     toggleQuest,
     submitQuests,
     level,
     dailyStatus,
+    streak,
+    pendingCount,
     isLoading,
     isSaving,
     isCached,
@@ -83,7 +91,11 @@ export default function TodayScreen() {
 
   const handleSubmit = useCallback(async () => {
     const result = await submitQuests();
-    if (result.ok) {
+    if (result.queued) {
+      setAnnouncement("Saved offline — your quest will sync when you reconnect.");
+    } else if (result.rest) {
+      setAnnouncement("Sunday is a rest day. No quest is required.");
+    } else if (result.ok) {
       const exp = Math.round(result.expGained * 10) / 10;
       const gold = Math.round(result.goldGained);
       const msg =
@@ -166,8 +178,12 @@ export default function TodayScreen() {
   const completeCount = quests.filter((quest) => quest.done).length;
   const totalCount = quests.length;
   const allQuestsComplete = totalCount > 0 && completeCount === totalCount;
-  // No urgency once the day is already locked (completed or skipped).
-  const urgent = dailyStatus === "none" && countdownMs < 2 * 60 * 60 * 1000;
+  const showStreak = isUnlocked("todayStreakBadge", level.level);
+  // No urgency once the day is locked or resting.
+  const urgent =
+    dailyStatus === "none" &&
+    restMode !== "rest" &&
+    countdownMs < 2 * 60 * 60 * 1000;
 
   if (isLoading) {
     return (
@@ -216,6 +232,31 @@ export default function TodayScreen() {
             />
           ) : null}
 
+          {restMode === "rest" ? (
+            <View style={styles.restBanner}>
+              <Text style={styles.restBannerTitle}>SUNDAY REST</Text>
+              <Text style={styles.restBannerText}>
+                No quests, EXP, or gold today. Your streak is protected and
+                Sunday does not count toward WILL.
+              </Text>
+            </View>
+          ) : restMode === "half" ? (
+            <View style={styles.restBanner}>
+              <Text style={styles.restBannerTitle}>SATURDAY HALF DAY</Text>
+              <Text style={styles.restBannerText}>
+                All four targets are at 50% and rewards are halved. Complete
+                them to keep your streak alive.
+              </Text>
+            </View>
+          ) : null}
+
+          {pendingCount > 0 ? (
+            <Text style={styles.pendingHint}>
+              {pendingCount} quest {pendingCount === 1 ? "day" : "days"} waiting
+              to sync.
+            </Text>
+          ) : null}
+
           {showNotification ? (
             <Pressable
               style={styles.notificationStrip}
@@ -247,72 +288,87 @@ export default function TodayScreen() {
               {Number(level.exp_within_level).toFixed(1)} /{" "}
               {Number(level.exp_needed_to_clear_level).toFixed(1)} EXP
             </Text>
+            {showStreak ? (
+              <View style={styles.streakRow}>
+                <Text style={styles.streakText}>
+                  Current streak {streak.current} · Best {streak.best}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
-          <View style={styles.questHeaderRow}>
-            <Text variant="heading" style={styles.questHeading}>
-              Daily Quest
-            </Text>
-            <Text style={styles.questProgress}>
-              {completeCount} of {totalCount} done
-            </Text>
-          </View>
+          {restMode !== "rest" ? (
+            <>
+              <View style={styles.questHeaderRow}>
+                <Text variant="heading" style={styles.questHeading}>
+                  Daily Quest
+                </Text>
+                <Text style={styles.questProgress}>
+                  {completeCount} of {totalCount} done
+                </Text>
+              </View>
 
-          <View style={styles.timerRow}>
-            <Text style={styles.timerLabel}>TIME REMAINING</Text>
-            <View style={styles.timerValueWrap}>
-              <Ionicons
-                name="time-outline"
-                size={16}
-                color={urgent ? colors.danger : colors.neon}
-              />
-              <Text style={[styles.resetTimer, urgent && styles.resetTimerUrgent]}>
-                {formatCountdown(countdownMs)}
-              </Text>
-            </View>
-          </View>
+              <View style={styles.timerRow}>
+                <Text style={styles.timerLabel}>TIME REMAINING</Text>
+                <View style={styles.timerValueWrap}>
+                  <Ionicons
+                    name="time-outline"
+                    size={16}
+                    color={urgent ? colors.danger : colors.neon}
+                  />
+                  <Text
+                    style={[styles.resetTimer, urgent && styles.resetTimerUrgent]}
+                  >
+                    {formatCountdown(countdownMs)}
+                  </Text>
+                </View>
+              </View>
 
-          <View style={styles.questList}>
-            {quests.map((quest) => {
-              const meta = getQuestMeta(quest.key, targets);
-              return (
-                <Pressable
-                  key={quest.key}
-                  style={[styles.questRow, quest.done && styles.questDone]}
-                  onPress={() => toggleQuest(quest.key)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: quest.done }}
-                  accessibilityLabel={quest.label}
-                >
-                  <View style={[styles.checkbox, quest.done && styles.checkboxOn]}>
-                    {quest.done ? <Text style={styles.checkMark}>✓</Text> : null}
-                  </View>
-
-                  <View style={styles.questInfo}>
-                    <Text style={styles.questLabel}>{quest.label}</Text>
-                  </View>
-
-                  <View style={styles.fraction}>
-                    <Text
-                      style={styles.numerator}
-                      accessibilityLabel={`${meta.displayLabel}: ${
-                        quest.done ? meta.target : 0
-                      }`}
-                      accessibilityHint={`Target ${meta.target} ${meta.unit}`}
+              <View style={styles.questList}>
+                {quests.map((quest) => {
+                  const meta = getQuestMeta(quest.key, displayTargets);
+                  return (
+                    <Pressable
+                      key={quest.key}
+                      style={[styles.questRow, quest.done && styles.questDone]}
+                      onPress={() => toggleQuest(quest.key)}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: quest.done }}
+                      accessibilityLabel={quest.label}
                     >
-                      {quest.done ? String(meta.target) : "0"}
-                    </Text>
-                    <Text style={styles.fractionSlash}>/</Text>
-                    <Text style={styles.denominator}>{String(meta.target)}</Text>
-                  </View>
+                      <View
+                        style={[styles.checkbox, quest.done && styles.checkboxOn]}
+                      >
+                        {quest.done ? <Text style={styles.checkMark}>✓</Text> : null}
+                      </View>
 
-                  <Text style={styles.unitLabel}>{meta.unit}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                      <View style={styles.questInfo}>
+                        <Text style={styles.questLabel}>{quest.label}</Text>
+                      </View>
 
-          {PENALTIES_ENABLED ? (
+                      <View style={styles.fraction}>
+                        <Text
+                          style={styles.numerator}
+                          accessibilityLabel={`${meta.displayLabel}: ${
+                            quest.done ? meta.target : 0
+                          }`}
+                          accessibilityHint={`Target ${meta.target} ${meta.unit}`}
+                        >
+                          {quest.done ? String(meta.target) : "0"}
+                        </Text>
+                        <Text style={styles.fractionSlash}>/</Text>
+                        <Text style={styles.denominator}>{String(meta.target)}</Text>
+                      </View>
+
+                      <Text style={styles.unitLabel}>{meta.unit}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
+
+          {PENALTIES_ENABLED && restMode !== "rest" ? (
             <View style={styles.cautionStrip}>
               <Text style={styles.cautionText}>
                 Caution: failing the daily quest will result in a penalty.
@@ -322,18 +378,17 @@ export default function TodayScreen() {
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
-          <Button
-            title={getCompleteTitle(isSaving, dailyStatus)}
-            loading={isSaving}
-            onPress={() => void handleSubmit()}
-            disabled={
-              dailyStatus !== "none" ||
-              !allQuestsComplete ||
-              isSaving ||
-              isOnline !== true
-            }
-            style={styles.submitBtn}
-          />
+          {restMode !== "rest" ? (
+            <Button
+              title={getCompleteTitle(isSaving, dailyStatus, restMode)}
+              loading={isSaving}
+              onPress={() => void handleSubmit()}
+              disabled={
+                dailyStatus !== "none" || !allQuestsComplete || isSaving
+              }
+              style={styles.submitBtn}
+            />
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
@@ -344,6 +399,33 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { paddingBottom: spacing.xl },
   center: { textAlign: "center", marginTop: spacing.xl },
+  restBanner: {
+    backgroundColor: colors.surfaceLight,
+    borderWidth: 1,
+    borderColor: colors.warning,
+    borderRadius: 10,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  restBannerTitle: {
+    color: colors.warning,
+    fontWeight: "800",
+    letterSpacing: 1,
+    marginBottom: spacing.xs,
+  },
+  restBannerText: { color: colors.textMuted, ...typography.small, lineHeight: 18 },
+  pendingHint: {
+    color: colors.systemBlue,
+    ...typography.small,
+    marginBottom: spacing.md,
+  },
+  streakRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+  },
+  streakText: { color: colors.neon, ...typography.small },
   notificationStrip: {
     flexDirection: "row",
     alignItems: "center",

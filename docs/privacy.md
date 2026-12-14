@@ -23,7 +23,7 @@ Questions or requests: **goldenchisenga30@gmail.com**
 
 ### Great Sage (AI) data
 - Messages you send to Great Sage — processed to generate a reply and **not retained in the LEVELS database**
-- A limited game context shared with the AI provider: username, level, XP percentage, total EXP, today's quest completion mask, gold, and recent daily EXP
+- A limited game context shared with the AI provider: username, level, XP percentage, total EXP, today's quest completion mask, gold, recent daily EXP, current/best streak, weekend mode, and saved quest targets
 - Daily AI usage counters and cached daily insights
 
 ### Device data

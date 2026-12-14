@@ -1,5 +1,8 @@
 import { supabase } from "../../../services/api/supabase";
-import { getLocalDateKey } from "../../../shared/utils/date";
+import {
+  getLocalDateKey,
+  shiftDateKey,
+} from "../../../shared/utils/date";
 import { assertOnline } from "../../../shared/utils/network";
 import {
   dailyStatusFromRow,
@@ -7,6 +10,10 @@ import {
   type DailyStatus,
 } from "../daily";
 import type { QuestValues } from "../rewards";
+import {
+  calculateStreak,
+  type StreakSummary,
+} from "../streak";
 
 export interface ProgressRow {
   pushups: number;
@@ -32,6 +39,7 @@ export interface TodayData {
   level: LevelInfo;
   username: string;
   dailyStatus: DailyStatus;
+  streak: StreakSummary;
 }
 
 export interface QuestSave extends QuestValues {
@@ -77,6 +85,30 @@ async function requireUserId(): Promise<string> {
   } = await supabase.auth.getSession();
   if (!session?.user) throw new Error("Not signed in");
   return session.user.id;
+}
+
+interface StreakHistoryRow extends QuestValues {
+  date: string;
+}
+
+/** Derives current/best streaks from the daily history (Sundays are neutral). */
+async function getStreakSummary(userId: string): Promise<StreakSummary> {
+  const since = shiftDateKey(getLocalDateKey(), -(365 - 1));
+  const { data, error } = await supabase
+    .from("daily_progress")
+    .select("date, pushups, situps, squats, steps")
+    .eq("user_id", userId)
+    .gte("date", since)
+    .order("date", { ascending: true });
+  if (error) throw new Error(error.message);
+
+  return calculateStreak(
+    (data ?? []).map((row: StreakHistoryRow) => ({
+      date: row.date,
+      completed:
+        row.pushups + row.situps + row.squats + row.steps > 0,
+    })),
+  );
 }
 
 /**
@@ -128,6 +160,7 @@ export const levelApi = {
       { data: level, error: lErr },
       { data: profile },
       { data: daily, error: dErr },
+      streak,
     ] = await Promise.all([
       supabase.from("progress").select("*").eq("user_id", userId).single(),
       supabase.rpc("get_level", { p_user_id: userId }),
@@ -138,6 +171,7 @@ export const levelApi = {
         .eq("user_id", userId)
         .eq("date", today)
         .maybeSingle(),
+      getStreakSummary(userId),
     ]);
     if (pErr) throw new Error(pErr.message);
     if (lErr) throw new Error(lErr.message);
@@ -145,12 +179,9 @@ export const levelApi = {
 
     let row = progress as ProgressRow;
 
-    // Daily reset: new local day → clear checkboxes
+    // Daily reset is derived in memory; progress is read-only for clients.
+    // The RPC is the only writer and sets quest_mask/last_reset on submit.
     if (row.last_reset !== today) {
-      await supabase
-        .from("progress")
-        .update({ quest_mask: "0000", last_reset: today })
-        .eq("user_id", userId);
       row = { ...row, quest_mask: "0000", last_reset: today };
     }
 
@@ -159,6 +190,7 @@ export const levelApi = {
       level: (level as LevelInfo[])[0],
       username: (profile?.username as string) ?? "Player",
       dailyStatus: dailyStatusFromRow(daily as QuestValues | null),
+      streak,
     };
   },
 

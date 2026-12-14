@@ -1,3 +1,5 @@
+import { dayRewardMultiplier } from "./restDays";
+
 export interface QuestValues {
   pushups: number;
   situps: number;
@@ -53,16 +55,40 @@ export function scaleQuestValues(
   };
 }
 
-/** Mirrors public.complete_daily_quest so the reward formulas stay tested. */
+/** Saturday's 50% values round to the nearest whole number, minimum 1. */
+function scaleQuestValuesRounded(values: QuestValues, factor: number): QuestValues {
+  const scale = (value: number) =>
+    value > 0 ? Math.max(1, Math.round(value * factor)) : 0;
+  return {
+    pushups: scale(values.pushups),
+    situps: scale(values.situps),
+    squats: scale(values.squats),
+    steps: scale(values.steps),
+  };
+}
+
+/**
+ * Mirrors public.complete_daily_quest so the reward formulas stay tested.
+ * Pass a local date key to apply the fixed weekend rules.
+ */
 export function calculateDailyReward(
   values: QuestValues,
-  options: { instant?: boolean } = {},
+  options: { instant?: boolean; dateKey?: string } = {},
 ): DailyReward {
-  const multiplier = options.instant ? INSTANT_REWARD_MULTIPLIER : 1;
+  const instantMultiplier = options.instant ? INSTANT_REWARD_MULTIPLIER : 1;
+  const dayMultiplier = options.dateKey
+    ? dayRewardMultiplier(options.dateKey)
+    : 1;
+  if (dayMultiplier === 0) return { exp: 0, gold: 0 };
+
+  const instantValues = options.instant
+    ? scaleQuestValues(values, INSTANT_REWARD_MULTIPLIER)
+    : values;
+  const dayValues = scaleQuestValuesRounded(instantValues, dayMultiplier);
   return {
-    exp: calculateQuestExp(values) * multiplier,
-    gold: isFullQuestSet(values)
-      ? Math.floor(DAILY_GOLD_REWARD * multiplier)
+    exp: calculateQuestExp(dayValues),
+    gold: isFullQuestSet(dayValues)
+      ? Math.floor(DAILY_GOLD_REWARD * instantMultiplier * dayMultiplier)
       : 0,
   };
 }
