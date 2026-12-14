@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyStatusFromRow } from "./daily";
+import { dailyStatusFromRow, isDailyStatus } from "./daily";
 import {
   calculateDailyReward,
   calculateQuestExp,
@@ -39,6 +39,19 @@ describe("calculateDailyReward", () => {
     expect(reward.gold).toBe(2);
     expect(reward.exp).toBeCloseTo(5.475);
   });
+
+  it("halves Saturday targets and gold", () => {
+    const reward = calculateDailyReward(fullQuest, { dateKey: "2026-12-12" });
+    expect(reward.gold).toBe(4);
+    expect(reward.exp).toBeCloseTo(9.125);
+  });
+
+  it("awards nothing on Sunday", () => {
+    expect(calculateDailyReward(fullQuest, { dateKey: "2026-12-13" })).toEqual({
+      exp: 0,
+      gold: 0,
+    });
+  });
 });
 
 describe("scaleQuestValues", () => {
@@ -77,5 +90,10 @@ describe("dailyStatusFromRow", () => {
         steps: 10000,
       }),
     ).toBe("completed");
+  });
+
+  it("accepts the local pending status used by the offline queue", () => {
+    expect(isDailyStatus("pending")).toBe(true);
+    expect(isDailyStatus("unknown")).toBe(false);
   });
 });

@@ -199,6 +199,10 @@ export interface Database {
           xp_percent: number;
         }[];
       };
+      buy_item: {
+        Args: { p_item_id: string };
+        Returns: boolean;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

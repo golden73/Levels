@@ -112,6 +112,19 @@ function clampContext(raw: any) {
       : "0000",
     gold: clampInt(raw?.gold, 0, 1_000_000, 0),
     recentDailyExp: recent,
+    currentStreak: clampInt(raw?.currentStreak, 0, 3650, 0),
+    bestStreak: clampInt(raw?.bestStreak, 0, 3650, 0),
+    restMode: ["normal", "half", "rest"].includes(raw?.restMode)
+      ? raw.restMode
+      : "normal",
+    todayTargets: raw?.todayTargets && typeof raw.todayTargets === "object"
+      ? {
+          pushups: clampInt(raw.todayTargets.pushups, 1, 500, 100),
+          situps: clampInt(raw.todayTargets.situps, 1, 500, 100),
+          squats: clampInt(raw.todayTargets.squats, 1, 500, 100),
+          steps: clampInt(raw.todayTargets.steps, 1, 50000, 10000),
+        }
+      : undefined,
   };
 }
 
@@ -182,6 +195,8 @@ function buildPrompts(message: string, kind: string, context: any) {
   const system =
     "You are Great Sage in the LEVELS (Solo Leveling-inspired) training app. " +
     "Be concise, motivating, and practical. Analyze provided game context and help with daily tasks/progress. " +
+    "Saturday is a half day: all targets and rewards are halved. Sunday is full rest: no targets, EXP, gold, or streak loss; do not suggest quests on Sunday. " +
+    "Use currentStreak and bestStreak to encourage consistency without inventing penalties. " +
     "Return ONLY valid JSON with this shape: " +
     '{"reply":"string","suggestion":null|{"type":"daily_plan","title":"string","summary":"string","questTargets":{"pushups":number,"situps":number,"squats":number,"steps":number},"difficulty":"easier"|"same"|"harder"}}. ' +
     "If no plan change is needed, set suggestion to null. Keep reply under 1200 characters.";

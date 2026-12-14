@@ -1,6 +1,7 @@
 import { supabase } from "../../../services/api/supabase";
 import { storage } from "../../../services/storage/storage";
 import { getLocalDateKey } from "../../../shared/utils/date";
+import { getRestDayMode } from "../../level/restDays";
 import {
   sageResponseSchema,
   type SageGameContext,
@@ -25,7 +26,28 @@ function average(nums: number[]) {
   return nums.reduce((a, b) => a + b, 0) / nums.length;
 }
 
+function restModeFor(context: SageGameContext) {
+  return context.restMode ?? getRestDayMode(getLocalDateKey());
+}
+
+function streakNudge(context: SageGameContext): string {
+  const streak = Math.max(0, Math.floor(context.currentStreak ?? 0));
+  if (streak >= 2) return ` Protect your ${streak}-day streak.`;
+  if (streak === 0) return " A completed quest starts a new streak.";
+  return "";
+}
+
+function restReply(): SageResponse {
+  return {
+    reply:
+      "[Great Sage] Sunday is full rest. No EXP, no gold, and no quest targets today — your streak is protected. Return Monday with a clear head.",
+    suggestion: null,
+  };
+}
+
 function buildDailyInsight(context: SageGameContext): SageResponse {
+  if (restModeFor(context) === "rest") return restReply();
+
   const recent = context.recentDailyExp.slice(-7);
   const avg = average(recent);
   const last = recent[recent.length - 1] ?? 0;
@@ -61,12 +83,18 @@ function buildDailyInsight(context: SageGameContext): SageResponse {
   return {
     reply:
       `[Great Sage] ${momentum} 7-day avg: ${avg.toFixed(1)} EXP, last day: ${last.toFixed(1)} EXP. ` +
-      `Focus on completing all four core quests today to maintain momentum.`,
+      `Focus on completing all four core quests today to maintain momentum.` +
+      streakNudge(context) +
+      (restModeFor(context) === "half"
+        ? " Saturday applies the 50% rule automatically."
+        : ""),
     suggestion,
   };
 }
 
 function buildTaskSuggestion(context: SageGameContext): SageResponse {
+  if (restModeFor(context) === "rest") return restReply();
+
   const base = 15 + context.level * 2;
   const easier = context.xpPercent < 30;
   const factor = easier ? 0.75 : context.xpPercent > 80 ? 1.15 : 1;
@@ -87,13 +115,20 @@ function buildTaskSuggestion(context: SageGameContext): SageResponse {
   return {
     reply:
       `[Great Sage] Suggested targets: ${suggestion.questTargets?.pushups} push-ups, ${suggestion.questTargets?.situps} sit-ups, ${suggestion.questTargets?.squats} squats, ${suggestion.questTargets?.steps} steps. ` +
-      `You can apply this plan and adjust before saving.`,
+      `You can apply this plan and adjust before saving.` +
+      streakNudge(context) +
+      (restModeFor(context) === "half"
+        ? " Saturday's 50% targets apply automatically."
+        : ""),
     suggestion,
   };
 }
 
 function buildChatReply(message: string, context: SageGameContext): SageResponse {
   const m = message.toLowerCase();
+  const restMode = restModeFor(context);
+  if (restMode === "rest") return restReply();
+
   if (m.includes("make tomorrow easier") || m.includes("easier")) {
     const suggestion: SageSuggestion = {
       type: "daily_plan",
@@ -109,7 +144,8 @@ function buildChatReply(message: string, context: SageGameContext): SageResponse
     };
     return {
       reply:
-        "[Great Sage] Understood. I recommend reducing volume slightly to protect consistency. Apply the lighter plan if it fits your schedule.",
+        "[Great Sage] Understood. I recommend reducing volume slightly to protect consistency. Apply the lighter plan if it fits your schedule." +
+        streakNudge(context),
       suggestion,
     };
   }
@@ -130,7 +166,9 @@ function buildChatReply(message: string, context: SageGameContext): SageResponse
   return {
     reply:
       `[System • Great Sage] Hunter ${context.username}, you are Level ${context.level} at ${context.xpPercent.toFixed(1)}% XP progress. ` +
-      "Complete your core quests (push-ups, sit-ups, squats, steps) to gain EXP and gold. Ask me for a task suggestion or an easier plan.",
+      "Complete your core quests (push-ups, sit-ups, squats, steps) to gain EXP and gold. Ask me for a task suggestion or an easier plan." +
+      streakNudge(context) +
+      (restMode === "half" ? " Saturday targets and rewards are halved." : ""),
     suggestion: null,
   };
 }

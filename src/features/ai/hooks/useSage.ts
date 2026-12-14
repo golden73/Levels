@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuthStore } from "../../auth/store/auth.store";
+import { getLocalDateKey } from "../../../shared/utils/date";
+import { getRestDayMode } from "../../level/restDays";
+import { useQuestSettingsStore } from "../../level/store/questSettings.store";
 import { statsApi } from "../../stats/api/stats.api";
 import { askSage } from "../api/sage.api";
 import { savePendingQuestTargets } from "../storage";
@@ -42,6 +45,10 @@ export function useSage() {
       todayQuestMask: stats.progress.quest_mask,
       gold: stats.progress.gold ?? 0,
       recentDailyExp: stats.history.map((h) => h.exp),
+      currentStreak: stats.streak.current,
+      bestStreak: stats.streak.best,
+      restMode: getRestDayMode(getLocalDateKey()),
+      todayTargets: useQuestSettingsStore.getState().targets,
     };
   }, []);
 

@@ -26,6 +26,7 @@ function seed() {
   store.set(`offline:v1:today:${USER}`, "{}");
   store.set(`offline:v1:stats:${USER}`, "{}");
   store.set(`offline:v1:items:${USER}`, "{}");
+  store.set(`offline:v1:questQueue:${USER}`, "[]");
   store.set(`offline:v1:profile:${OTHER}`, "{}");
   store.set("sage.pendingQuestTargets", "{}");
   store.set("sage.dailyInsight.v2:2026-12-10", "{}");
@@ -48,6 +49,7 @@ describe("clearLocalUserData", () => {
     expect(store.has(`offline:v1:today:${USER}`)).toBe(false);
     expect(store.has(`offline:v1:stats:${USER}`)).toBe(false);
     expect(store.has(`offline:v1:items:${USER}`)).toBe(false);
+    expect(store.has(`offline:v1:questQueue:${USER}`)).toBe(false);
     expect(store.has("sage.pendingQuestTargets")).toBe(false);
     expect(store.has("sage.dailyInsight.v2:2026-12-10")).toBe(false);
     expect(store.has("today.notificationSeenDate")).toBe(false);

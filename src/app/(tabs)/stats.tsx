@@ -13,6 +13,7 @@ import { Screen } from "../../shared/components/layout/Screen";
 import { Text } from "../../shared/components/ui/Text";
 import { SystemWindow } from "../../shared/components/system/SystemWindow";
 import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
+import { EmptyState } from "../../shared/components/system/EmptyState";
 import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useStats } from "../../features/stats/hooks/useStats";
 import {
@@ -377,6 +378,17 @@ export default function StatsScreen() {
           onRemove={removeExam}
         />
 
+        <View style={styles.recordsGrid}>
+          <View style={styles.recordCard}>
+            <Text style={styles.recordLabel}>Current streak</Text>
+            <Text style={styles.recordValue}>{data.streak.current}</Text>
+          </View>
+          <View style={styles.recordCard}>
+            <Text style={styles.recordLabel}>Best streak</Text>
+            <Text style={styles.recordValue}>{data.streak.best}</Text>
+          </View>
+        </View>
+
         <Text variant="heading" style={styles.section}>History (last 14 days)</Text>
         {isUnlocked("statsHistory", levelNum) ? (
           <SystemWindow style={styles.window}>
@@ -392,6 +404,13 @@ export default function StatsScreen() {
               </Text>
             </View>
 
+            {history.every((day) => Number(day.exp) === 0) ? (
+              <EmptyState
+                icon="bar-chart-outline"
+                title="No activity yet"
+                message="Complete a daily quest to start your history. Sundays are rest days."
+              />
+            ) : (
             <View style={styles.chart}>
               {history.map((day, idx) => {
                 const exp = Number(day.exp);
@@ -424,6 +443,7 @@ export default function StatsScreen() {
                 );
               })}
             </View>
+            )}
 
             <Text style={styles.note}>
               Gold bar is your best day: {Number(historyStats.bestDay?.exp ?? 0).toFixed(1)} EXP

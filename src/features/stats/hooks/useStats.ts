@@ -19,6 +19,9 @@ function isStatsData(value: unknown): value is StatsData {
     !!level &&
     typeof v.totalExp === "number" &&
     typeof v.completedDays === "number" &&
+    !!v.streak &&
+    typeof v.streak.current === "number" &&
+    typeof v.streak.best === "number" &&
     Array.isArray(v.categories) &&
     Array.isArray(v.history) &&
     typeof progress.pushups === "number" &&

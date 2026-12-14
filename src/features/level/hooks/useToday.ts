@@ -14,6 +14,11 @@ import {
   writeOfflineCache,
 } from "../../../shared/utils/offlineCache";
 import {
+  enqueueQuestSubmission,
+  peekQueuedSubmission,
+  useQuestQueueStore,
+} from "../offlineQueue";
+import {
   levelApi,
   QUEST_KEYS,
   type LevelInfo,
@@ -21,10 +26,9 @@ import {
   type TodayData,
 } from "../api/level.api";
 import { isDailyStatus, type DailyStatus } from "../daily";
-import {
-  QUEST_CONFIG,
-  type QuestKey,
-} from "../questTargets";
+import { dayQuestTargets, getRestDayMode, type RestDayMode } from "../restDays";
+import type { StreakSummary } from "../streak";
+import { QUEST_CONFIG, type QuestKey } from "../questTargets";
 import { useQuestSettingsStore } from "../store/questSettings.store";
 
 export { effectiveQuestValue, QUEST_CONFIG } from "../questTargets";
@@ -48,6 +52,8 @@ export interface QuestSubmitResult {
   expGained: number;
   goldGained: number;
   alreadyCompleted?: boolean;
+  queued?: boolean;
+  rest?: boolean;
   offline?: boolean;
 }
 
@@ -75,6 +81,7 @@ function isTodayCache(value: unknown): value is CachedToday {
   const v = value as Partial<CachedToday> | null;
   const progress = v?.progress as Partial<ProgressRow> | undefined;
   const level = v?.level as Partial<LevelInfo> | undefined;
+  const streak = v?.streak as Partial<StreakSummary> | undefined;
   return (
     !!v &&
     !!progress &&
@@ -87,7 +94,10 @@ function isTodayCache(value: unknown): value is CachedToday {
     typeof level.level === "number" &&
     typeof level.exp_within_level === "number" &&
     typeof level.exp_needed_to_clear_level === "number" &&
-    typeof level.xp_percent === "number"
+    typeof level.xp_percent === "number" &&
+    !!streak &&
+    typeof streak.current === "number" &&
+    typeof streak.best === "number"
   );
 }
 
@@ -95,6 +105,12 @@ export function useToday() {
   const userId = useAuthStore((s) => s.userId);
   const { isOnline } = useIsOnline();
   const targets = useQuestSettingsStore((s) => s.targets);
+  const lastSyncedAt = useQuestQueueStore((s) => s.lastSyncedAt);
+  const pendingCount = useQuestQueueStore((s) => s.pendingCount);
+  const todayKey = getLocalDateKey();
+  const restMode: RestDayMode = getRestDayMode(todayKey);
+  const displayTargets = dayQuestTargets(targets, todayKey);
+
   const [quests, setQuests] = useState<Quest[]>(initialQuests);
   const [progress, setProgress] = useState<ProgressRow | null>(null);
   const [level, setLevel] = useState<LevelInfo>({
@@ -105,6 +121,11 @@ export function useToday() {
   });
   const [username, setUsername] = useState("Player");
   const [dailyStatus, setDailyStatus] = useState<DailyStatus>("none");
+  const [streak, setStreak] = useState<StreakSummary>({
+    current: 0,
+    best: 0,
+    lastCompletedDate: null,
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isCached, setIsCached] = useState(false);
@@ -128,17 +149,26 @@ export function useToday() {
     setLevel(data.level);
     setUsername(data.username);
     setDailyStatus(data.dailyStatus);
+    setStreak(data.streak);
     setQuests(questsFromProgress(data.progress));
   }, []);
 
   const refresh = useCallback(async () => {
     const key = offlineKey("today", userId);
+    const queued = userId ? await peekQueuedSubmission(userId) : null;
     try {
       const data = await levelApi.getToday();
       setIsCached(false);
       setError(null);
-      applyTodayData(data);
-      await writeOfflineCache(key, { ...data, cachedDate: getLocalDateKey() });
+      applyTodayData({
+        ...data,
+        dailyStatus: queued ? "pending" : data.dailyStatus,
+      });
+      await writeOfflineCache(key, {
+        ...data,
+        dailyStatus: queued ? "pending" : data.dailyStatus,
+        cachedDate: getLocalDateKey(),
+      });
     } catch (e) {
       const cached = await readOfflineCache(key, isTodayCache);
       if (cached) {
@@ -155,7 +185,12 @@ export function useToday() {
           progress,
           level: cached.level,
           username: cached.username,
-          dailyStatus: isStale ? "none" : (cached.dailyStatus ?? "none"),
+          streak: cached.streak,
+          dailyStatus: queued
+            ? "pending"
+            : isStale
+              ? "none"
+              : (cached.dailyStatus ?? "none"),
         });
         setIsCached(true);
         setError(null);
@@ -184,6 +219,12 @@ export function useToday() {
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    // Sync timestamps change after awaits, not synchronously in the effect body.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (lastSyncedAt) void refresh();
+  }, [lastSyncedAt, refresh]);
+
   const toggleQuest = (key: QuestKey) => {
     setQuests((prev) =>
       prev.map((q) => (q.key === key ? { ...q, done: !q.done } : q)),
@@ -192,11 +233,9 @@ export function useToday() {
 
   /** Submits target values for ticked quests + checkbox mask, then re-fetches level data. */
   const submitQuests = async (): Promise<QuestSubmitResult> => {
-    if (isOnline === false || !(await isOnlineNow())) {
-      setError(OFFLINE_MESSAGE);
-      return { ok: false, expGained: 0, goldGained: 0, offline: true };
+    if (restMode === "rest") {
+      return { ok: false, rest: true, expGained: 0, goldGained: 0 };
     }
-
     if (dailyStatus !== "none") {
       return {
         ok: false,
@@ -205,11 +244,50 @@ export function useToday() {
         alreadyCompleted: true,
       };
     }
+    if (isOnline === false || !(await isOnlineNow())) {
+      if (!userId) {
+        setError("Sign in to save quests offline.");
+        return { ok: false, expGained: 0, goldGained: 0, offline: true };
+      }
+      // Ticked quests count the full saved target; the server halves it on Saturday.
+      const reps = Object.fromEntries(
+        QUEST_KEYS.map((key) => [
+          key,
+          quests.find((q) => q.key === key)?.done ? targets[key] : 0,
+        ]),
+      ) as Record<QuestKey, number>;
+      try {
+        await enqueueQuestSubmission(
+          userId,
+          { ...reps, mask: maskFromQuests(quests) },
+          todayKey,
+        );
+        setDailyStatus("pending");
+        setError(null);
+        if (progress) {
+          await writeOfflineCache(offlineKey("today", userId), {
+            progress,
+            level,
+            username,
+            streak,
+            dailyStatus: "pending",
+            cachedDate: todayKey,
+          });
+        }
+        return { ok: true, queued: true, expGained: 0, goldGained: 0 };
+      } catch (e) {
+        setError(
+          e instanceof Error ? e.message : "Could not save this offline quest.",
+        );
+        return { ok: false, expGained: 0, goldGained: 0, offline: true };
+      }
+    }
 
     setIsSaving(true);
     setError(null);
     try {
       // Ticked quests count the full target; unticked quests count 0.
+      // The server applies Saturday's 50% rule to the submitted values.
       const reps = Object.fromEntries(
         QUEST_KEYS.map((key) => [
           key,
@@ -264,12 +342,16 @@ export function useToday() {
   return {
     quests,
     targets,
+    displayTargets,
+    restMode,
     toggleQuest,
     submitQuests,
     progress,
     level,
     username,
     dailyStatus,
+    streak,
+    pendingCount,
     isLoading,
     isSaving,
     isCached,

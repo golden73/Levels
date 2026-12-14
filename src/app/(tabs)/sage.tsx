@@ -13,6 +13,7 @@ import { Screen } from "../../shared/components/layout/Screen";
 import { Button } from "../../shared/components/ui/Button";
 import { Text } from "../../shared/components/ui/Text";
 import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
+import { EmptyState } from "../../shared/components/system/EmptyState";
 import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useSage } from "../../features/ai/hooks/useSage";
 import type { SageSuggestion } from "../../features/ai/schemas";
@@ -157,10 +158,14 @@ export default function SageScreen() {
             </View>
             {isInsightLoading ? (
               <Text style={styles.muted}>Analyzing your progress...</Text>
+            ) : insightText ? (
+              <Text style={styles.insightText}>{insightText}</Text>
             ) : (
-              <Text style={styles.insightText}>
-                {insightText ?? "Complete quests to generate your first insight."}
-              </Text>
+              <EmptyState
+                icon="sparkles-outline"
+                title="No insight yet"
+                message="Complete a quest to generate your first Sage insight."
+              />
             )}
             {insight?.suggestion ? (
               <SuggestionCard

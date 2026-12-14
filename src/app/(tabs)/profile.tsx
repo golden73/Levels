@@ -153,7 +153,7 @@ export default function ProfileScreen() {
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>Daily Quest Reminder</Text>
                 <Text style={styles.rowSub}>
-                  Get a daily notification at 8:00 PM to complete your quests.
+                  Get a reminder at 8:00 PM Monday–Saturday. Sunday is full rest.
                 </Text>
               </View>
               <Switch

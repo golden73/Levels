@@ -1,7 +1,9 @@
 import { supabase } from "../../../services/api/supabase";
+import { getLocalDateKey } from "../../../shared/utils/date";
 import { assertOnline } from "../../../shared/utils/network";
 import { completeDailyQuest } from "../../level/api/level.api";
 import type { DailyStatus } from "../../level/daily";
+import { isRestDay } from "../../level/restDays";
 import type { QuestValues } from "../../level/rewards";
 import { SHOP_ITEMS, type ShopItem } from "../catalog";
 
@@ -57,40 +59,12 @@ export const itemsApi = {
 
   async buyItem(itemId: string): Promise<void> {
     await assertOnline();
-    const userId = await requireUserId();
     const item = SHOP_ITEMS.find((i) => i.id === itemId);
     if (!item) throw new Error("Unknown item");
 
-    const [{ data: progress, error: pErr }, { data: owned, error: oErr }] =
-      await Promise.all([
-        supabase.from("progress").select("gold").eq("user_id", userId).single(),
-        supabase
-          .from("user_items")
-          .select("item_id")
-          .eq("user_id", userId)
-          .eq("item_id", itemId)
-          .maybeSingle(),
-      ]);
-
-    if (pErr) throw new Error(pErr.message);
-    if (oErr) throw new Error(oErr.message);
-    if (owned) throw new Error("Item already owned");
-
-    const gold = (progress?.gold as number | null) ?? 0;
-    if (gold < item.cost) throw new Error("Not enough gold");
-
-    const { error: updateErr } = await supabase
-      .from("progress")
-      .update({ gold: gold - item.cost })
-      .eq("user_id", userId);
-    if (updateErr) throw new Error(updateErr.message);
-
-    const { error: insertErr } = await supabase.from("user_items").insert({
-      user_id: userId,
-      item_id: itemId,
-      equipped: false,
-    });
-    if (insertErr) throw new Error(insertErr.message);
+    // Server-side price check + atomic spend; progress is read-only to clients.
+    const { error } = await supabase.rpc("buy_item", { p_item_id: itemId });
+    if (error) throw new Error(error.message);
   },
 
   async equipItem(itemId: string | null): Promise<void> {
@@ -130,6 +104,10 @@ export const itemsApi = {
       .maybeSingle();
     if (ownedErr) throw new Error(ownedErr.message);
     if (!owned) throw new Error("Item not owned");
+
+    if (isRestDay(getLocalDateKey())) {
+      throw new Error("Sunday is a rest day. Items unlock again on Monday.");
+    }
 
     const mode =
       item.effect === "skip_daily"

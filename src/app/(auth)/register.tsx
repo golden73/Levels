@@ -15,6 +15,7 @@ import { OfflineBanner } from "../../shared/components/system/OfflineBanner";
 import { useIsOnline } from "../../shared/hooks/useIsOnline";
 import { useAuthStore } from "../../features/auth";
 import { registerSchema, type RegisterInput } from "../../features/auth/schemas";
+import { useQuestSettingsStore } from "../../features/level";
 import { colors, spacing } from "../../theme";
 
 export default function RegisterScreen() {
@@ -48,7 +49,12 @@ export default function RegisterScreen() {
       parsed.data.password,
       parsed.data.username,
     );
-    if (ok) router.replace("/(tabs)/today");
+    if (!ok) return;
+    const onboardingComplete =
+      useQuestSettingsStore.getState().onboardingComplete;
+    router.replace(
+      onboardingComplete ? "/(tabs)/today" : "/(auth)/onboarding",
+    );
   };
 
   return (

@@ -5,6 +5,7 @@ import {
   readOfflineCache,
   writeOfflineCache,
 } from "../../../shared/utils/offlineCache";
+import { resetQuestQueueState } from "../../level/offlineQueue";
 import { useQuestSettingsStore } from "../../level/store/questSettings.store";
 import { authApi } from "../api/auth.api";
 import { clearLocalUserData } from "../localData";
@@ -64,6 +65,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const { user } = await authApi.register(email, password, username);
       if (!user) throw new Error("No user returned");
+      useQuestSettingsStore.getState().beginOnboarding();
       set({ userId: user.id, isLoading: false });
       await useAuthStore.getState().loadProfile(user.id);
       return true;
@@ -77,7 +79,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   async logout() {
+    const userId = get().userId;
     await authApi.logout();
+    if (userId) await clearLocalUserData(userId);
+    useQuestSettingsStore.getState().completeOnboarding();
+    resetQuestQueueState();
     set({ userId: null, username: null, isProfileCached: false, error: null });
   },
 
@@ -94,6 +100,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
       if (userId) await clearLocalUserData(userId);
       useQuestSettingsStore.getState().resetTargets();
+      useQuestSettingsStore.getState().completeOnboarding();
+      resetQuestQueueState();
       set({
         userId: null,
         username: null,
