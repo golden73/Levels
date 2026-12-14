@@ -215,23 +215,19 @@ export default function StatsScreen() {
     }, 0);
     const bestDayExp = history.reduce((max, d) => Math.max(max, Number(d.exp)), 0);
 
-    // Longest streak within available 14-day history (consecutive days with exp > 0)
-    let longestStreak = 0;
-    let currentStreak = 0;
-    for (const d of history) {
-      if (Number(d.exp) > 0) {
-        currentStreak += 1;
-        longestStreak = Math.max(longestStreak, currentStreak);
-      } else {
-        currentStreak = 0;
-      }
-    }
-
     return [
-      { key: "bestReps", label: "Best reps in a day", value: `${Math.round(bestRepsDay)}`, available: history.length > 0 },
-      { key: "longestStreak", label: "Longest streak (14d)", value: `${longestStreak} days`, available: history.length > 0 },
-      { key: "mostSteps", label: "Most steps", value: "", available: false }, // no steps data
-      { key: "bestDayExp", label: "Best day EXP", value: `${bestDayExp.toFixed(1)}`, available: history.length > 0 },
+      {
+        key: "bestReps",
+        label: "Best reps in a day",
+        value: `${Math.round(bestRepsDay)}`,
+        available: history.length > 0,
+      },
+      {
+        key: "bestDayExp",
+        label: "Best day EXP",
+        value: `${bestDayExp.toFixed(1)}`,
+        available: history.length > 0,
+      },
     ].filter((r) => r.available);
   }, [history]);
 
@@ -311,9 +307,7 @@ export default function StatsScreen() {
               <Text style={styles.windowLabel}>Rank report</Text>
               <Text style={styles.levelBig}>Level {Number(level.level)}</Text>
             </View>
-            <View style={styles.rankRight}>
-              {/* Streak/title/feat data not present in current data model; hidden. */}
-            </View>
+            <View style={styles.rankRight} />
           </View>
 
           <View style={styles.gaugeBg} accessibilityRole="progressbar" accessibilityLabel={`Level progress ${Number(level.xp_percent).toFixed(1)} percent`}>
@@ -462,13 +456,7 @@ export default function StatsScreen() {
           <LockedTeaser level={UNLOCKS.statsRecords} />
         )}
 
-        {/* Next skill: render only if skills data exists. No skills data/screen in current codebase. */}
-        {isUnlocked("statsSkillPreview", levelNum) ? null : (
-          <>
-            <Text variant="heading" style={styles.section}>Next skill</Text>
-            <LockedTeaser level={UNLOCKS.statsSkillPreview} />
-          </>
-        )}
+
       </ScrollView>
     </Screen>
   );

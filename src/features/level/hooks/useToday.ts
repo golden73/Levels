@@ -4,6 +4,7 @@ import {
   loadPendingQuestTargets,
 } from "../../ai/storage";
 import { useAuthStore } from "../../auth/store/auth.store";
+import { reportError } from "../../../services/reporting/reportError";
 import { getLocalDateKey } from "../../../shared/utils/date";
 import { useIsOnline } from "../../../shared/hooks/useIsOnline";
 import { isOnlineNow, OFFLINE_MESSAGE } from "../../../shared/utils/network";
@@ -168,6 +169,9 @@ export function useToday() {
               : "Failed to load"
             : "You're offline and no saved quest data is available yet.",
         );
+        if (online) {
+          void reportError("today.refresh", e);
+        }
       }
     }
     await applyPendingTargets();

@@ -6,6 +6,7 @@ import {
   writeOfflineCache,
 } from "../../../shared/utils/offlineCache";
 import { isOnlineNow } from "../../../shared/utils/network";
+import { reportError } from "../../../services/reporting/reportError";
 import { statsApi, type StatsData } from "../api/stats.api";
 
 function isStatsData(value: unknown): value is StatsData {
@@ -74,6 +75,7 @@ export function useStats() {
               : "Failed to load stats"
             : "You're offline and no saved stats are available yet.",
         );
+        if (online) void reportError("stats.refresh", e);
       }
     } finally {
       setIsLoading(false);

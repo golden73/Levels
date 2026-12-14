@@ -30,6 +30,9 @@ Questions or requests: **goldenchisenga30@gmail.com**
 - App settings such as quest targets and the daily reminder preference
 - Cached copies of your own data for offline use
 
+### Diagnostic data
+- Basic error reports when something fails (an app area name, a short error message, and limited technical context such as a screen or action name). Error reports do **not** include your email, password, chat messages, or exam content.
+
 LEVELS does **not** collect precise location, contacts, health-platform data, advertising identifiers, or payment information. There are no ads and no third-party analytics SDKs.
 
 ## How we use data
@@ -37,7 +40,7 @@ LEVELS does **not** collect precise location, contacts, health-platform data, ad
 - Provide the core features: daily quests, EXP, levels, stats, items, and exams
 - Generate Great Sage replies and daily insights
 - Enforce the daily AI usage limit and prevent abuse
-- Keep the service secure and reliable
+- Diagnose failures and keep the service secure and reliable
 
 If you enable daily reminders, the app schedules a local notification on your device. You can turn this off at any time in Profile or in system settings.
 
@@ -56,6 +59,7 @@ These providers process data under their own terms and privacy policies. Only th
 
 - Account and gameplay data are kept until you delete your account.
 - AI usage counters reset daily; daily insights are cached per calendar day.
+- Error reports are kept only as needed to diagnose issues and may be removed during maintenance.
 - After deletion, data is removed from the production database. Encrypted backups may retain copies for a limited period (typically up to 30 days) before rotating out.
 
 ## Security

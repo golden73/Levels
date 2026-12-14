@@ -1,35 +1,13 @@
 import { supabase } from "../../../services/api/supabase";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/**
- * Supabase Auth signs in by email only. Resolve a username through a
- * security-definer RPC, then use the normal email/password sign-in.
- */
-async function resolveEmail(identifier: string): Promise<string> {
-  const value = identifier.trim();
-  if (EMAIL_PATTERN.test(value)) return value;
-
-  const { data, error } = await supabase.rpc("get_email_by_username", {
-    p_username: value,
-  });
-  if (error) throw new Error(error.message);
-  if (typeof data !== "string" || !data) {
-    // Same message Supabase uses, so usernames can't be enumerated here.
-    throw new Error("Invalid login credentials");
-  }
-  return data;
-}
-
 /**
  * Auth via Supabase. Credentials live in auth.users;
- * the username is stored in the linked `profiles` table.
+ * the username is stored in the linked `profiles` table as a display name.
  */
 export const authApi = {
-  async login(identifier: string, password: string) {
-    const email = await resolveEmail(identifier);
+  async login(email: string, password: string) {
     const { data, error } = await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim(),
       password,
     });
     if (error) throw new Error(error.message);

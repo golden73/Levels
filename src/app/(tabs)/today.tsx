@@ -237,9 +237,7 @@ export default function TodayScreen() {
                 <Text style={styles.welcome}>Player</Text>
                 <Text style={styles.levelText}>Level {level.level}</Text>
               </View>
-              <View style={styles.statusRight}>
-                {/* Streak/title/feat data not available yet; hide badge/title/feat banner. */}
-              </View>
+              <View style={styles.statusRight} />
             </View>
 
             <View style={styles.xpBg}>

@@ -11,9 +11,12 @@ export function useLogin() {
     clearError();
     const parsed = loginSchema.safeParse(values);
     if (!parsed.success) {
+      useAuthStore.setState({
+        error: parsed.error.issues[0]?.message ?? "Invalid input",
+      });
       return false;
     }
-    return login(values.identifier, values.password);
+    return login(parsed.data.email, values.password);
   }
 
   return { submit, isLoading, error, clearError };
