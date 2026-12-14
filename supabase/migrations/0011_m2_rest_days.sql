@@ -201,6 +201,7 @@ set search_path = public
 as $$
 declare
   v_cost int;
+  v_inserted int;
   v_updated int;
 begin
   if auth.uid() is null then
@@ -216,10 +217,13 @@ begin
     raise exception 'Unknown item';
   end if;
 
-  if exists (
-    select 1 from public.user_items
-    where user_id = auth.uid() and item_id = p_item_id
-  ) then
+  -- Claim ownership first so a concurrent buy cannot deduct gold twice.
+  insert into public.user_items (user_id, item_id, equipped)
+  values (auth.uid(), p_item_id, false)
+  on conflict (user_id, item_id) do nothing;
+
+  get diagnostics v_inserted = row_count;
+  if v_inserted = 0 then
     raise exception 'Item already owned';
   end if;
 
@@ -229,11 +233,9 @@ begin
 
   get diagnostics v_updated = row_count;
   if v_updated = 0 then
+    -- Raising rolls back the whole RPC, including the ownership claim insert.
     raise exception 'Not enough gold';
   end if;
-
-  insert into public.user_items (user_id, item_id, equipped)
-  values (auth.uid(), p_item_id, false);
 
   return true;
 end;

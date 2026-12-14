@@ -34,6 +34,7 @@ export const useQuestQueueStore = create<QuestQueueState>((set) => ({
   setPendingCount: (pendingCount) => set({ pendingCount }),
   noteSynced: (count) =>
     set((state) => ({
+      // count is the number of entries removed by a sync pass (replayed or stale).
       lastSyncedAt: count > 0 ? Date.now() : state.lastSyncedAt,
     })),
 }));
@@ -88,7 +89,9 @@ export async function peekQueuedSubmission(
   userId: string,
   dateKey = getLocalDateKey(),
 ): Promise<QueuedQuestSubmission | null> {
-  return queuedSubmissionForDate(await readQueue(userId), dateKey);
+  const queue = await readQueue(userId);
+  useQuestQueueStore.getState().setPendingCount(queue.length);
+  return queuedSubmissionForDate(queue, dateKey);
 }
 
 /** Replays queued submissions once the device is back online. */
@@ -102,9 +105,13 @@ export async function syncQuestQueue(
   let synced = 0;
   let failed = 0;
 
+  let dropped = 0;
   for (const item of queue) {
     // Stale days are outside the server's ±1 day claim window.
-    if (!isWithinSyncWindow(item.date)) continue;
+    if (!isWithinSyncWindow(item.date)) {
+      dropped += 1;
+      continue;
+    }
 
     try {
       const result = await completeDailyQuest(item);
@@ -121,7 +128,7 @@ export async function syncQuestQueue(
   }
 
   await writeQueue(userId, remaining);
-  useQuestQueueStore.getState().noteSynced(synced);
+  useQuestQueueStore.getState().noteSynced(synced + dropped);
   return { synced, failed };
 }
 
