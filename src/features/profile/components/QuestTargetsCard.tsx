@@ -57,6 +57,7 @@ function QuestTargetsEditor({
   const resetTargets = useQuestSettingsStore((s) => s.resetTargets);
   const completeOnboarding = useQuestSettingsStore((s) => s.completeOnboarding);
   const [drafts, setDrafts] = useState<Drafts>(() => toDrafts(targets));
+  const [saved, setSaved] = useState(false);
 
   const editable =
     mode === "onboarding" ||
@@ -82,7 +83,7 @@ function QuestTargetsEditor({
     setDrafts((prev) => ({ ...prev, [key]: String(clamped) }));
   };
 
-  const commitAll = () => {
+  const commitAll = (options?: { notify?: boolean }) => {
     const next = {} as QuestTargets;
     for (const key of QUEST_TARGET_KEYS) {
       const parsed = parseInt(drafts[key], 10);
@@ -94,12 +95,14 @@ function QuestTargetsEditor({
     setTargets(next);
     setDrafts(toDrafts(next));
     if (firstRun) completeOnboarding();
+    if (options?.notify) setSaved(true);
     onComplete?.();
   };
 
   const reset = () => {
     resetTargets();
     setDrafts(toDrafts(useQuestSettingsStore.getState().targets));
+    setSaved(false);
   };
 
   if (!editable) {
@@ -107,8 +110,20 @@ function QuestTargetsEditor({
       <View style={styles.card}>
         <Text style={styles.label}>QUEST TARGETS</Text>
         <Text style={styles.lockedText}>
-          Sunday is a rest day. Targets unlock again on Monday.
+          Sunday is a rest day. Targets are locked and unlock again on Monday.
         </Text>
+        {QUEST_KEYS.map((key) => {
+          const config = QUEST_CONFIG[key];
+          return (
+            <View key={key} style={styles.row}>
+              <Text style={styles.rowLabel}>{config.label}</Text>
+              <View style={styles.lockedValue}>
+                <Text style={styles.lockedValueText}>{targets[key]}</Text>
+              </View>
+              <Text style={styles.unit}>{config.unit}</Text>
+            </View>
+          );
+        })}
       </View>
     );
   }
@@ -127,12 +142,13 @@ function QuestTargetsEditor({
             <TextInput
               style={styles.input}
               value={drafts[key]}
-              onChangeText={(value) =>
+              onChangeText={(value) => {
+                setSaved(false);
                 setDrafts((prev) => ({
                   ...prev,
                   [key]: value.replace(/[^0-9]/g, ""),
-                }))
-              }
+                }));
+              }}
               onBlur={() => commit(key)}
               onSubmitEditing={() => commit(key)}
               keyboardType="number-pad"
@@ -153,19 +169,30 @@ function QuestTargetsEditor({
           : `Saved on this device. Range 1–${MAX_TARGET} per quest.`}
       </Text>
 
+      {saved && mode === "profile" && !firstRun ? (
+        <Text style={styles.saved}>Targets saved.</Text>
+      ) : null}
+
       {mode === "onboarding" || firstRun ? (
         <Button
           title={mode === "onboarding" ? "Start Training" : "Finish Setup"}
-          onPress={commitAll}
+          onPress={() => commitAll()}
           style={styles.resetButton}
         />
       ) : (
-        <Button
-          variant="ghost"
-          title="Reset to Defaults"
-          onPress={reset}
-          style={styles.resetButton}
-        />
+        <View style={styles.actions}>
+          <Button
+            title="Save Targets"
+            onPress={() => commitAll({ notify: true })}
+            style={styles.actionButton}
+          />
+          <Button
+            variant="ghost"
+            title="Reset to Defaults"
+            onPress={reset}
+            style={styles.actionButton}
+          />
+        </View>
       )}
     </View>
   );
@@ -185,7 +212,15 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginBottom: spacing.sm,
   },
-  lockedText: { color: colors.textMuted, ...typography.small, lineHeight: 18 },
+  lockedText: { color: colors.textMuted, ...typography.small, lineHeight: 18, marginBottom: spacing.sm },
+  lockedValue: {
+    width: 72,
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderRadius: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+  },
+  lockedValueText: { color: colors.textMuted, textAlign: "right", fontWeight: "600" },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -208,5 +243,12 @@ const styles = StyleSheet.create({
     ...typography.small,
     marginTop: spacing.xs,
   },
+  saved: {
+    color: colors.success,
+    ...typography.small,
+    marginTop: spacing.sm,
+  },
+  actions: { gap: spacing.sm, marginTop: spacing.md },
+  actionButton: { marginBottom: 0 },
   resetButton: { marginTop: spacing.md, marginBottom: 0 },
 });
