@@ -203,6 +203,16 @@ export interface Database {
         Args: { p_item_id: string };
         Returns: boolean;
       };
+      get_leaderboard: {
+        Args: { p_limit?: number };
+        Returns: {
+          rank: number;
+          username: string;
+          level: number;
+          total_exp: number;
+          is_me: boolean;
+        }[];
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
