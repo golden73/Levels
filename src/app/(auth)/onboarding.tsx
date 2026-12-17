@@ -1,4 +1,10 @@
-import { ScrollView, StyleSheet, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { router } from "expo-router";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Button } from "../../shared/components/ui/Button";
@@ -14,41 +20,48 @@ export default function OnboardingScreen() {
 
   return (
     <Screen>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-        overScrollMode="never"
-        bounces={false}
-        alwaysBounceVertical={false}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <View style={styles.header}>
-          <Text style={styles.title}>CONFIGURE</Text>
-          <Text style={styles.divider}>━━━━━━━━</Text>
-          <Text variant="body" style={styles.subtitle}>
-            Hunter {username ?? "Player"}, set the four daily targets that
-            define a completed quest.
-          </Text>
-          <Text variant="small" style={styles.hint}>
-            Saturday automatically uses half these targets. Sunday is full rest.
-          </Text>
-        </View>
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          overScrollMode="never"
+          bounces={false}
+          alwaysBounceVertical={false}
+        >
+          <View style={styles.header}>
+            <Text style={styles.title}>CONFIGURE</Text>
+            <Text style={styles.divider}>━━━━━━━━</Text>
+            <Text variant="body" style={styles.subtitle}>
+              Hunter {username ?? "Player"}, set the four daily targets that
+              define a completed quest.
+            </Text>
+            <Text variant="small" style={styles.hint}>
+              Saturday automatically uses half these targets. Sunday is full rest.
+            </Text>
+          </View>
 
-        <QuestTargetsCard
-          mode="onboarding"
-          onComplete={() => router.replace("/(tabs)/today")}
-        />
+          <QuestTargetsCard
+            mode="onboarding"
+            onComplete={() => router.replace("/(tabs)/today")}
+          />
 
-        <Button
-          title="Log Out"
-          variant="ghost"
-          onPress={() => void logout()}
-        />
-      </ScrollView>
+          <Button
+            title="Log Out"
+            variant="ghost"
+            onPress={() => void logout()}
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   scroll: { paddingBottom: spacing.xl },
   header: { marginBottom: spacing.lg },
   title: { color: colors.gold, fontSize: 32, fontWeight: "800", letterSpacing: 3 },
