@@ -44,6 +44,7 @@ export default function LeaderboardScreen() {
   return (
     <Screen>
       <ScrollView
+          automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         overScrollMode="never"

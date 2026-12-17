@@ -125,6 +125,7 @@ export default function ProfileScreen() {
         keyboardVerticalOffset={Platform.OS === "ios" ? 80 : 0}
       >
         <ScrollView
+          automaticallyAdjustKeyboardInsets
           style={styles.flex}
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
