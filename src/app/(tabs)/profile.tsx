@@ -10,6 +10,7 @@ import {
   Switch,
   View,
 } from "react-native";
+import { router } from "expo-router";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Button } from "../../shared/components/ui/Button";
 import { Text } from "../../shared/components/ui/Text";
@@ -177,7 +178,15 @@ export default function ProfileScreen() {
 
           <AppUpdateCard />
 
-          <Button title="Log Out" onPress={() => void logout()} />
+          <Button
+            title="Log Out"
+            onPress={() => {
+              void (async () => {
+                await logout();
+                router.replace("/(auth)/login");
+              })();
+            }}
+          />
 
           <View style={styles.card}>
             <Text style={styles.label}>Legal</Text>

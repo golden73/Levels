@@ -53,7 +53,12 @@ export default function OnboardingScreen() {
           <Button
             title="Log Out"
             variant="ghost"
-            onPress={() => void logout()}
+            onPress={() => {
+              void (async () => {
+                await logout();
+                router.replace("/(auth)/login");
+              })();
+            }}
           />
         </ScrollView>
       </KeyboardAvoidingView>
