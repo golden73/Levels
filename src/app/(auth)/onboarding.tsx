@@ -13,7 +13,7 @@ import { QuestTargetsCard } from "../../features/profile";
 import { useAuthStore } from "../../features/auth";
 import { colors, spacing } from "../../theme";
 
-/** First-run setup: pick daily targets. Exempt from the Sunday edit lock. */
+/** First-run setup: pick daily targets once (allowed any day on account creation). */
 export default function OnboardingScreen() {
   const username = useAuthStore((s) => s.username);
   const logout = useAuthStore((s) => s.logout);

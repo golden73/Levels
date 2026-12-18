@@ -48,13 +48,13 @@ export function dayRewardMultiplier(dateKey: string): number {
 }
 
 /**
- * Targets stay editable on the first run, including Sundays. Once onboarding
- * is done, Sunday is read-only so the rest day is not accidentally overwritten.
+ * First account setup is editable once on any day. After onboarding, targets
+ * are locked Monday–Saturday and editable only on Sunday (local day).
  */
 export function canEditQuestTargets(params: {
   dateKey: string;
   onboardingComplete: boolean;
 }): boolean {
   if (!params.onboardingComplete) return true;
-  return !isRestDay(params.dateKey);
+  return isRestDay(params.dateKey);
 }

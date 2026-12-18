@@ -165,8 +165,8 @@ function QuestTargetsEditor({
 
       <Text style={styles.helper}>
         {mode === "onboarding" || firstRun
-          ? `Set your daily targets. Range 1–${MAX_TARGET} per quest. You can change these later.`
-          : `Saved on this device. Range 1–${MAX_TARGET} per quest.`}
+          ? `Set your daily targets. Range 1–${MAX_TARGET} per quest. This setup can be completed once.`
+          : `Editable on Sunday only (locked Monday–Saturday). Range 1–${MAX_TARGET} per quest.`}
       </Text>
 
       {saved && mode === "profile" && !firstRun ? (
