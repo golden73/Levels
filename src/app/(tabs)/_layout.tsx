@@ -4,8 +4,9 @@ import { colors } from "../../theme";
 
 const iconMap = {
   today: "flash-outline",
-  items: "grid-outline",
   stats: "bar-chart-outline",
+  leaderboard: "trophy-outline",
+  items: "grid-outline",
   sage: "sparkles-outline",
   profile: "person-outline",
 } as const;

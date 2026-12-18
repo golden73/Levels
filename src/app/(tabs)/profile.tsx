@@ -10,6 +10,7 @@ import {
   Switch,
   View,
 } from "react-native";
+import { router } from "expo-router";
 import { Screen } from "../../shared/components/layout/Screen";
 import { Button } from "../../shared/components/ui/Button";
 import { Text } from "../../shared/components/ui/Text";
@@ -121,10 +122,11 @@ export default function ProfileScreen() {
     <Screen>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         keyboardVerticalOffset={Platform.OS === "ios" ? 80 : 0}
       >
         <ScrollView
+          automaticallyAdjustKeyboardInsets
           style={styles.flex}
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
@@ -176,7 +178,15 @@ export default function ProfileScreen() {
 
           <AppUpdateCard />
 
-          <Button title="Log Out" onPress={() => void logout()} />
+          <Button
+            title="Log Out"
+            onPress={() => {
+              void (async () => {
+                await logout();
+                router.replace("/(auth)/login");
+              })();
+            }}
+          />
 
           <View style={styles.card}>
             <Text style={styles.label}>Legal</Text>

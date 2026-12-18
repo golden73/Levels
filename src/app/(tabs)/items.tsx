@@ -112,6 +112,7 @@ export default function ItemsScreen() {
   return (
     <Screen>
       <ScrollView
+          automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         overScrollMode="never"

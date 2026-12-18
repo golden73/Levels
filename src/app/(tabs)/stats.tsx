@@ -287,6 +287,7 @@ export default function StatsScreen() {
         />
       ) : null}
       <ScrollView
+          automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         overScrollMode="never"

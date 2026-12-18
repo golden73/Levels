@@ -50,24 +50,30 @@ describe("fixed weekend rhythm", () => {
 });
 
 describe("quest target editing gate", () => {
-  it("allows first-run setup on any day", () => {
+  it("allows first-run setup once on any day (account creation)", () => {
+    expect(
+      canEditQuestTargets({ dateKey: "2026-12-12", onboardingComplete: false }),
+    ).toBe(true);
     expect(
       canEditQuestTargets({ dateKey: "2026-12-13", onboardingComplete: false }),
     ).toBe(true);
-  });
-
-  it("locks Sunday targets after onboarding", () => {
     expect(
-      canEditQuestTargets({ dateKey: "2026-12-13", onboardingComplete: true }),
-    ).toBe(false);
+      canEditQuestTargets({ dateKey: "2026-12-14", onboardingComplete: false }),
+    ).toBe(true);
   });
 
-  it("allows editing on other days after onboarding", () => {
+  it("locks targets Monday-Saturday after onboarding", () => {
     expect(
       canEditQuestTargets({ dateKey: "2026-12-12", onboardingComplete: true }),
-    ).toBe(true);
+    ).toBe(false); // Saturday
     expect(
       canEditQuestTargets({ dateKey: "2026-12-14", onboardingComplete: true }),
-    ).toBe(true);
+    ).toBe(false); // Monday
+  });
+
+  it("allows editing on Sunday after onboarding", () => {
+    expect(
+      canEditQuestTargets({ dateKey: "2026-12-13", onboardingComplete: true }),
+    ).toBe(true); // Sunday
   });
 });
